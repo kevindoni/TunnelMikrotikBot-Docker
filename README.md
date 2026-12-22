@@ -138,14 +138,21 @@ Docker Compose menyediakan PHP-FPM, Nginx, MySQL, worker queue, scheduler Larave
 dan Mailpit untuk email development. Compose dapat dijalankan langsung dari hasil
 clone repository; file `.env.docker` lokal bersifat opsional.
 
+Build image `app` dan `web` memakai Git repository sebagai build context
+(`https://github.com/kevindoni/TunnelMikrotikBot-Docker.git#master`), bukan folder
+lokal. Hostinger Docker Manager menjalankan tahap deploy di `/docker/<project>` yang
+hanya berisi `docker-compose.yml` dan `.env`, sehingga context lokal akan kosong dan
+build gagal. Karena itu, perubahan kode harus di-commit dan di-push ke branch
+`master` sebelum deployment; Docker Manager akan membangun image langsung dari
+repository tersebut. `docker/nginx/Dockerfile` menyalin konfigurasi Nginx dan folder
+`public` ke image `web`, sehingga service web tidak membutuhkan file sumber di
+sebelah Compose.
+
 Image Docker memakai `docker-dependencies.json` sebagai salinan lockfile
 production. File tersebut disalin menjadi `composer.lock` hanya di dalam build
-stage, karena Docker Manager pada deployment ini tidak selalu memasukkan file
-bernama `composer.lock` ke build context. Dependency production tetap sama dengan
-versi yang diuji aplikasi.
-Lockfile aplikasi tetap tersedia untuk development, tetapi tidak dijadikan input
-wajib Docker karena Docker Manager dapat memakai build context berbeda pada tahap
-build dan deploy.
+stage, karena Docker Manager tidak selalu memasukkan file bernama `composer.lock`
+ke build context. Dependency production tetap sama dengan versi yang diuji
+aplikasi. Lockfile aplikasi tetap tersedia untuk development.
 
 ### Persiapan
 
