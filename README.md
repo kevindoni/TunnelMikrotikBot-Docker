@@ -198,6 +198,19 @@ Service `migrate` menjalankan migration sebelum `app`, `queue`, dan `scheduler`
 dimulai. Setelah container sehat, aplikasi dapat dibuka di
 `http://localhost:8080` dan Mailpit di `http://localhost:8025`.
 
+Port MySQL (`DB_FORWARD_PORT`, default `3307`) dan Mailpit (`MAILPIT_PORT`, default
+`8025`) hanya di-bind ke `127.0.0.1` agar tidak terbuka ke internet. Container
+tetap terhubung ke MySQL lewat jaringan Compose (`db:3306`). Untuk mengakses
+database dari komputer lokal, gunakan SSH tunnel:
+
+```bash
+ssh -L 3307:127.0.0.1:3307 root@<ip-vps>
+```
+
+lalu hubungkan klien MySQL ke `127.0.0.1:3307`. Hanya port aplikasi (`APP_PORT`,
+default `8080`) yang dipublikasikan ke publik; sebaiknya pasang reverse proxy
+HTTPS (misalnya Nginx/Traefik) di depannya.
+
 Perintah berguna:
 
 ```bash
