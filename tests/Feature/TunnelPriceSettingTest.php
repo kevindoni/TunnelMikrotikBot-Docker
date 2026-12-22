@@ -188,4 +188,52 @@ class TunnelPriceSettingTest extends TestCase
         $this->assertNotNull($log);
         $this->assertSame('Rp. 12.500', $log->meta['biaya'] ?? null);
     }
+
+    public function test_create_form_lists_servers_from_config(): void
+    {
+        config()->set('tunnel.servers', [
+            ['label' => 'VPS-1', 'host' => '187.77.113.180', 'ip' => '187.77.113.180'],
+            ['label' => 'SG-1', 'host' => 'sg1.mikrotikbot.com', 'ip' => '103.186.32.12'],
+        ]);
+
+        $member = $this->member();
+
+        $this->actingAs($member)->get('/tunnels/create')
+            ->assertOk()
+            ->assertSee('value="187.77.113.180"', false)
+            ->assertSee('VPS-1')
+            ->assertSee('value="sg1.mikrotikbot.com"', false)
+            ->assertSee('SG-1')
+            ->assertDontSee('ID-1 (FULL)');
+    }
+
+    public function test_tunnel_creation_uses_selected_configured_server(): void
+    {
+        config()->set('tunnel.servers', [
+            ['label' => 'VPS-1', 'host' => '187.77.113.180', 'ip' => '203.0.113.10'],
+            ['label' => 'SG-1', 'host' => 'sg1.mikrotikbot.com', 'ip' => '103.186.32.12'],
+        ]);
+
+        $this->mock(\App\Services\RouterosService::class, function ($mock) {
+            $mock->shouldReceive('connect')->andReturn(true);
+            $mock->shouldReceive('addTunnel')->andReturnNull();
+            $mock->shouldReceive('addFirewallNatApi')->andReturnNull();
+            $mock->shouldReceive('addFirewallNatWinbox')->andReturnNull();
+            $mock->shouldReceive('addFirewallNatWeb')->andReturnNull();
+        });
+
+        $member = $this->member(20000);
+
+        $this->actingAs($member)->post('/tunnels/create', [
+            'server' => '187.77.113.180',
+            'username' => 'tunnel-vps',
+            'password' => 'rahasia123',
+        ])->assertRedirect('/tunnels');
+
+        $tunnel = Tunnel::where('username', 'tunnel-vps')->firstOrFail();
+        $this->assertSame('187.77.113.180', $tunnel->server);
+        $this->assertSame('203.0.113.10', $tunnel->ip_server);
+        $this->assertSame('187.77.113.180', $tunnel->url);
+        $this->assertStringContainsString('connect-to="187.77.113.180"', $tunnel->l2tpScript());
+    }
 }

@@ -132,6 +132,29 @@ Perintah yang dijadwalkan setiap hari pukul 00:05 (Asia/Jakarta) dapat juga dija
 php artisan tunnels:process-expiry
 ```
 
+## Daftar server tunnel
+
+Pilihan server pada form **Buat Tunnel** diatur lewat environment `TUNNEL_SERVERS`
+dengan format `Label|host|ip` dipisahkan koma (bagian `ip` opsional, default sama
+dengan `host`). Jika kosong, dipakai default `SG-1|sg1.mikrotikbot.com|103.186.32.12`.
+
+Contoh satu server (VPS sendiri):
+
+```bash
+TUNNEL_SERVERS="VPS-1|187.77.113.180|187.77.113.180"
+```
+
+Contoh beberapa pilihan:
+
+```bash
+TUNNEL_SERVERS="VPS-1|187.77.113.180|187.77.113.180,VPS-1-Domain|tunnel.example.com|187.77.113.180"
+```
+
+Catatan: semua tunnel tetap dibuat pada RouterOS yang terhubung lewat `MIKROTIK_*`,
+jadi daftar ini cocok untuk beberapa alamat/alias yang mengarah ke server yang sama
+(misalnya IP dan domain). Nilai `server` yang dipilih dipakai untuk script
+`l2tp-client` (`connect-to`) dan `ip_server` di halaman detail tunnel.
+
 ## Menjalankan dengan Docker
 
 Docker Compose menyediakan PHP-FPM, Nginx, MySQL, worker queue, scheduler Laravel,

@@ -128,6 +128,7 @@ class TunnelController extends Controller
         return view('tunnels.create', [
             'saldo' => $saldo,
             'tunnelPrice' => Setting::tunnelPrice(),
+            'servers' => config('tunnel.servers', []),
         ]);
     }
 
@@ -156,10 +157,25 @@ class TunnelController extends Controller
             'auto_renew' => ['nullable', 'boolean'],
         ]);
 
-        $server = $request->input('server');
-        if (! in_array($server, ['sg1.mikrotikbot.com'], true)) {
-            $server = 'sg1.mikrotikbot.com';
+        $server = null;
+        foreach ((array) config('tunnel.servers', []) as $option) {
+            if (($option['host'] ?? null) === $request->input('server')) {
+                $server = $option;
+
+                break;
+            }
         }
+
+        if ($server === null) {
+            $server = config('tunnel.servers')[0] ?? [
+                'label' => 'SG-1',
+                'host' => 'sg1.mikrotikbot.com',
+                'ip' => '103.186.32.12',
+            ];
+        }
+
+        $serverHost = $server['host'];
+        $serverIp = $server['ip'] ?? $serverHost;
 
         $autoRenew = $request->boolean('auto_renew');
 
@@ -192,11 +208,11 @@ class TunnelController extends Controller
             'user_id' => auth()->id(),
             'username' => $name,
             'password' => $pass,
-            'ip_server' => '103.186.32.12',
-            'server' => $server,
+            'ip_server' => $serverIp,
+            'server' => $serverHost,
             'local_addrss' => $localaddress,
             'ip_tunnel' => $iptunnel,
-            'url' => $server,
+            'url' => $serverHost,
             'api' => $portapi,
             'winbox' => $portwinbox,
             'to_ports_api' => '8728',

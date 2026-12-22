@@ -22,9 +22,9 @@
                             <label class="small mb-1" for="server">Server</label>
                             <select class="form-select @error('server') is-invalid @enderror" name="server" id="server" required>
                                 <option value="" disabled {{ old('server') ? '' : 'selected' }}>Pilih Server Tunnel Anda</option>
-                                <option value="sg1.mikrotikbot.com" {{ old('server') === 'sg1.mikrotikbot.com' ? 'selected' : '' }}>SG-1</option>
-                                <option disabled>ID-1 (FULL)</option>
-                                <option disabled>SG-2 (FULL)</option>
+                                @foreach ($servers as $server)
+                                    <option value="{{ $server['host'] }}" {{ old('server') === $server['host'] ? 'selected' : '' }}>{{ $server['label'] }}</option>
+                                @endforeach
                             </select>
                             @error('server')
                                 <div class="invalid-feedback">{{ $message }}</div>

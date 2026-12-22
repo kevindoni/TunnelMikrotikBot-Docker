@@ -38,6 +38,7 @@ services:
       MIKROTIK_USER: ${MIKROTIK_USER:-}
       MIKROTIK_PASS: ${MIKROTIK_PASS:-}
       MIKROTIK_PORT: ${MIKROTIK_PORT:-8728}
+      TUNNEL_SERVERS: ${TUNNEL_SERVERS:-}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -74,6 +75,7 @@ services:
       MIKROTIK_USER: ${MIKROTIK_USER:-}
       MIKROTIK_PASS: ${MIKROTIK_PASS:-}
       MIKROTIK_PORT: ${MIKROTIK_PORT:-8728}
+      TUNNEL_SERVERS: ${TUNNEL_SERVERS:-}
     command: ["php", "artisan", "migrate", "--force", "-vvv"]
     depends_on:
       db:
@@ -111,6 +113,7 @@ services:
       MIKROTIK_USER: ${MIKROTIK_USER:-}
       MIKROTIK_PASS: ${MIKROTIK_PASS:-}
       MIKROTIK_PORT: ${MIKROTIK_PORT:-8728}
+      TUNNEL_SERVERS: ${TUNNEL_SERVERS:-}
     command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--timeout=90"]
     user: www-data
     depends_on:
@@ -148,6 +151,7 @@ services:
       MIKROTIK_USER: ${MIKROTIK_USER:-}
       MIKROTIK_PASS: ${MIKROTIK_PASS:-}
       MIKROTIK_PORT: ${MIKROTIK_PORT:-8728}
+      TUNNEL_SERVERS: ${TUNNEL_SERVERS:-}
     command: ["php", "artisan", "schedule:work"]
     user: www-data
     depends_on:
