@@ -73,8 +73,8 @@ class TunnelPackageTest extends TestCase
 
         $member = $this->member();
 
-        $this->actingAs($member)->get('/tunnels/create')
-            ->assertOk()
+        $response = $this->actingAs($member)->get('/tunnels/create');
+        $response->assertOk()
             ->assertSee('value="hemat"', false)
             ->assertSee('value="default"', false)
             ->assertSee('value="premium"', false)
@@ -82,6 +82,9 @@ class TunnelPackageTest extends TestCase
             ->assertSee('Premium')
             ->assertSee('Rp. 3.000')
             ->assertSee('Rp. 10.000');
+
+        preg_match_all('/<option value="(hemat|default|premium)"[^>]*?\bselected\b/s', $response->getContent(), $selected);
+        $this->assertSame(['hemat'], $selected[1]);
     }
 
     public function test_tunnel_creation_uses_selected_package_profile_and_price(): void

@@ -34,9 +34,12 @@
                             <label class="small mb-1" for="package">Paket</label>
                             <select class="form-select @error('package') is-invalid @enderror" name="package" id="package" required>
                                 @foreach ($packages as $package)
-                                    @php($packagePrice = \App\Support\TunnelPackages::priceForProfile($package['profile']))
+                                    @php
+                                        $packagePrice = \App\Support\TunnelPackages::priceForProfile($package['profile']);
+                                        $selectedProfile = old('package', \App\Support\TunnelPackages::default()['profile']);
+                                    @endphp
                                     <option value="{{ $package['profile'] }}" data-price="{{ $packagePrice }}"
-                                        {{ old('package', $package['profile']) === $package['profile'] ? 'selected' : '' }}>
+                                        {{ $selectedProfile === $package['profile'] ? 'selected' : '' }}>
                                         {{ $package['label'] }} - Rp. {{ formatRupiah($packagePrice) }}/bulan{{ $package['description'] !== '' ? ' (' . $package['description'] . ')' : '' }}{{ $package['rate_limit'] !== '' ? ' - ' . $package['rate_limit'] : '' }}
                                     </option>
                                 @endforeach
