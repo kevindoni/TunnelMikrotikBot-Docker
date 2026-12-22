@@ -7,6 +7,7 @@
 .env
 .env.docker
 .env.backup
+.phpunit.cache
 .phpunit.result.cache
 Homestead.json
 Homestead.yaml

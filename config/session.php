@@ -198,4 +198,17 @@ return [
 
     'same_site' => 'lax',
 
+    /*
+    |--------------------------------------------------------------------------
+    | Session Serialization
+    |--------------------------------------------------------------------------
+    |
+    | This option controls the serialization strategy for session data. The
+    | "php" strategy preserves existing sessions from previous Laravel
+    | versions. Supported values are "php" and "json".
+    |
+    */
+
+    'serialization' => 'php',
+
 ];

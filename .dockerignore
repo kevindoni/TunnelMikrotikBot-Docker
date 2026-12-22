@@ -17,6 +17,7 @@ storage/framework/testing/*
 storage/framework/views/*
 database/*.sqlite*
 php_error.log
+.phpunit.cache
 .phpunit.result.cache
 tests
 docker-compose*.override.yml

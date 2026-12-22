@@ -1,20 +1,14 @@
-FROM php:8.1-cli-bookworm AS vendor
+FROM php:8.3-cli-bookworm AS vendor
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        libcurl4-openssl-dev \
-        libonig-dev \
-        libxml2-dev \
         libzip-dev \
         unzip \
     && docker-php-ext-install -j"$(nproc)" \
-        curl \
-        mbstring \
         pdo_mysql \
         sockets \
-        xml \
         zip \
     && rm -rf /var/lib/apt/lists/*
 
@@ -31,26 +25,19 @@ RUN composer install \
     --optimize-autoloader \
     --no-scripts
 
-FROM php:8.1-fpm-bookworm
+FROM php:8.3-fpm-bookworm
 
 ENV COMPOSER_ALLOW_SUPERUSER=1 \
     PHP_OPCACHE_VALIDATE_TIMESTAMPS=0
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        libonig-dev \
-        libcurl4-openssl-dev \
-        libxml2-dev \
         libzip-dev \
         unzip \
     && docker-php-ext-install -j"$(nproc)" \
-        mbstring \
-        curl \
         pdo_mysql \
         sockets \
-        xml \
         zip \
-    && docker-php-ext-enable opcache \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /var/www/html
