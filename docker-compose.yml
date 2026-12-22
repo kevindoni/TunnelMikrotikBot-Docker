@@ -9,6 +9,7 @@ services:
       APP_DEBUG: ${APP_DEBUG:-false}
       APP_KEY: ${APP_KEY:-}
       APP_URL: ${APP_URL:-http://localhost:8080}
+      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
       LOG_CHANNEL: ${LOG_CHANNEL:-stderr}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DB_CONNECTION: mysql
@@ -52,6 +53,7 @@ services:
       APP_DEBUG: ${APP_DEBUG:-false}
       APP_KEY: ${APP_KEY:-}
       APP_URL: ${APP_URL:-http://localhost:8080}
+      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
       LOG_CHANNEL: ${LOG_CHANNEL:-stderr}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DB_CONNECTION: mysql
@@ -88,6 +90,7 @@ services:
       APP_DEBUG: ${APP_DEBUG:-false}
       APP_KEY: ${APP_KEY:-}
       APP_URL: ${APP_URL:-http://localhost:8080}
+      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
       LOG_CHANNEL: ${LOG_CHANNEL:-stderr}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DB_CONNECTION: mysql
@@ -125,6 +128,7 @@ services:
       APP_DEBUG: ${APP_DEBUG:-false}
       APP_KEY: ${APP_KEY:-}
       APP_URL: ${APP_URL:-http://localhost:8080}
+      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
       LOG_CHANNEL: ${LOG_CHANNEL:-stderr}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DB_CONNECTION: mysql
@@ -157,8 +161,16 @@ services:
     # Nginx config and public assets are baked into this image, so the web
     # service does not depend on source files next to docker-compose.yml.
     image: ghcr.io/kevindoni/tunnelmikrotikbot-web:latest
+    # Reachable publicly only through the Traefik reverse proxy (HTTPS with
+    # Let's Encrypt). The direct port is bound to loopback for local debugging.
     ports:
-      - "${APP_PORT:-8080}:80"
+      - "127.0.0.1:${APP_PORT:-8080}:80"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}.rule=Host(`${PUBLIC_HOST:-tunnelmikrotikbot-docker.srv1764775.hstgr.cloud}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}.entrypoints=websecure"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}.tls.certresolver=letsencrypt"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}.loadbalancer.server.port=80"
     depends_on:
       - app
     restart: unless-stopped

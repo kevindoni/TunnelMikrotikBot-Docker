@@ -198,18 +198,25 @@ Service `migrate` menjalankan migration sebelum `app`, `queue`, dan `scheduler`
 dimulai. Setelah container sehat, aplikasi dapat dibuka di
 `http://localhost:8080` dan Mailpit di `http://localhost:8025`.
 
-Port MySQL (`DB_FORWARD_PORT`, default `3307`) dan Mailpit (`MAILPIT_PORT`, default
-`8025`) hanya di-bind ke `127.0.0.1` agar tidak terbuka ke internet. Container
-tetap terhubung ke MySQL lewat jaringan Compose (`db:3306`). Untuk mengakses
-database dari komputer lokal, gunakan SSH tunnel:
+Port MySQL (`DB_FORWARD_PORT`, default `3307`), Mailpit (`MAILPIT_PORT`, default
+`8025`), dan port langsung Nginx (`APP_PORT`, default `8080`) hanya di-bind ke
+`127.0.0.1` agar tidak terbuka ke internet. Container tetap terhubung ke MySQL lewat
+jaringan Compose (`db:3306`). Untuk mengakses database dari komputer lokal, gunakan
+SSH tunnel:
 
 ```bash
 ssh -L 3307:127.0.0.1:3307 root@<ip-vps>
 ```
 
-lalu hubungkan klien MySQL ke `127.0.0.1:3307`. Hanya port aplikasi (`APP_PORT`,
-default `8080`) yang dipublikasikan ke publik; sebaiknya pasang reverse proxy
-HTTPS (misalnya Nginx/Traefik) di depannya.
+lalu hubungkan klien MySQL ke `127.0.0.1:3307`.
+
+Service `web` dipublikasikan ke publik melalui reverse proxy Traefik yang sudah
+berjalan di VPS (HTTPS dengan sertifikat Let's Encrypt). Label Traefik memakai
+`PUBLIC_HOST` (default `tunnelmikrotikbot-docker.srv1764775.hstgr.cloud`) dan
+`COMPOSE_PROJECT_NAME` sebagai nama router, mengikuti konvensi project lain di
+Docker Manager. Agar Traefik mau merutekan domain tersebut, pastikan DNS A record
+domain mengarah ke IP VPS dan environment `PUBLIC_HOST` disesuaikan bila memakai
+domain lain; `APP_URL` juga harus memakai `https://` domain tersebut.
 
 Perintah berguna:
 
