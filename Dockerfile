@@ -20,7 +20,7 @@ RUN apt-get update \
 
 WORKDIR /app
 
-COPY composer.json composer.lock ./
+COPY composer.json ./
 
 RUN composer install \
     --no-dev \

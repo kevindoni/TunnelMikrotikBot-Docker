@@ -138,6 +138,11 @@ Docker Compose menyediakan PHP-FPM, Nginx, MySQL, worker queue, scheduler Larave
 dan Mailpit untuk email development. Compose dapat dijalankan langsung dari hasil
 clone repository; file `.env.docker` lokal bersifat opsional.
 
+Image Docker menyelesaikan dependency production dari `composer.json` saat build.
+Lockfile aplikasi tetap tersedia untuk development, tetapi tidak dijadikan input
+wajib Docker karena Docker Manager dapat memakai build context berbeda pada tahap
+build dan deploy.
+
 ### Persiapan
 
 ```bash
