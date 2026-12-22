@@ -1,0 +1,1075 @@
+/* TunnelMikrotikBot - application layer on top of SB Admin Pro 2.0.5 */
+
+:root {
+    --app-primary: #0061f2;
+    --app-primary-dark: #0b3f96;
+    --app-secondary: #6900c7;
+    --app-radius: 0.5rem;
+}
+
+body {
+    -webkit-font-smoothing: antialiased;
+}
+
+a {
+    text-decoration: none;
+}
+
+/* ---------- Utilities that are not part of the theme build ---------- */
+.cursor-pointer { cursor: pointer; }
+.min-w-0 { min-width: 0; }
+.letter-spacing { letter-spacing: 0.05em; }
+.bg-white-10 { background-color: rgba(255, 255, 255, 0.1) !important; }
+.bg-white-15 { background-color: rgba(255, 255, 255, 0.15) !important; }
+.bg-white-20 { background-color: rgba(255, 255, 255, 0.2) !important; }
+.text-truncate-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* ---------- Stat cards ---------- */
+.app-stat-card {
+    position: relative;
+    overflow: hidden;
+}
+.app-stat-card::after {
+    content: "";
+    position: absolute;
+    right: -2.5rem;
+    bottom: -3.5rem;
+    width: 9rem;
+    height: 9rem;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    pointer-events: none;
+}
+.app-stat-card .card-footer {
+    position: relative;
+    z-index: 1;
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(0, 0, 0, 0.06);
+    transition: background-color 0.15s ease-in-out;
+}
+.app-stat-card:hover .card-footer {
+    background: rgba(0, 0, 0, 0.14);
+}
+.app-stat-value {
+    font-size: 1.55rem;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    word-break: break-word;
+}
+.app-icon-glass {
+    background-color: rgba(255, 255, 255, 0.18);
+    color: #fff;
+}
+.app-icon-glass svg {
+    color: #fff;
+}
+
+/* ---------- Page header extras ---------- */
+.page-header .breadcrumb {
+    backdrop-filter: blur(4px);
+}
+.page-header-title .badge {
+    vertical-align: middle;
+}
+.app-header-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.35rem;
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.65);
+}
+.app-header-meta svg.feather {
+    height: 0.85rem;
+    width: 0.85rem;
+}
+
+/* ---------- Toolbar / filters ---------- */
+.app-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+.app-toolbar .form-control,
+.app-toolbar .form-select {
+    min-width: 0;
+}
+.app-search-input {
+    width: 15rem;
+    max-width: 100%;
+}
+.app-chip-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+.app-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: 10rem;
+    border: 1px solid #e0e5ec;
+    background: #fff;
+    color: #69707a;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: all 0.15s ease-in-out;
+}
+.app-chip:hover {
+    border-color: #c5ccd6;
+    color: #363d47;
+}
+.app-chip.active,
+.app-chip[aria-pressed="true"] {
+    background: #0061f2;
+    border-color: #0061f2;
+    color: #fff;
+}
+.app-chip .badge {
+    font-size: 0.65rem;
+    padding: 0.15rem 0.4rem;
+}
+.app-chip.active .badge {
+    background: rgba(255, 255, 255, 0.25) !important;
+    color: #fff !important;
+}
+.app-filter-summary {
+    font-size: 0.8rem;
+    color: #a7aeb8;
+}
+
+/* ---------- Tables ---------- */
+.app-table thead th {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #69707a;
+    background-color: #f8fafc;
+    border-bottom-width: 1px;
+    white-space: nowrap;
+}
+.app-table tbody td {
+    vertical-align: middle;
+}
+.app-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+.app-row-flag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+.app-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #0061f2 0%, #6900c7 100%);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+    text-transform: uppercase;
+}
+.app-avatar-lg {
+    width: 3rem;
+    height: 3rem;
+    font-size: 1.05rem;
+}
+
+/* ---------- Empty state ---------- */
+.app-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 2.5rem 1.25rem;
+    color: #69707a;
+}
+.app-empty .app-empty-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 50%;
+    background: #eef2f8;
+    color: #a7aeb8;
+    margin-bottom: 0.85rem;
+}
+.app-empty .app-empty-icon svg.feather {
+    height: 1.5rem;
+    width: 1.5rem;
+}
+.app-empty-title {
+    font-weight: 600;
+    color: #363d47;
+    margin-bottom: 0.25rem;
+}
+.app-empty-text {
+    font-size: 0.85rem;
+    color: #69707a;
+    max-width: 26rem;
+    margin-bottom: 0.9rem;
+}
+
+/* ---------- Alerts ---------- */
+.alert-icon .alert-icon-aside svg.feather {
+    height: 1.35rem;
+    width: 1.35rem;
+}
+
+/* ---------- Toasts ---------- */
+.app-toast-container {
+    z-index: 1090;
+}
+.app-toast-container .toast {
+    border: 0;
+    box-shadow: 0 0.75rem 2rem rgba(33, 40, 50, 0.22);
+}
+.app-toast-container .toast-header svg.feather {
+    height: 1rem;
+    width: 1rem;
+}
+
+/* ---------- Navbar quick search ---------- */
+.app-brand-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.85rem;
+    height: 1.85rem;
+    border-radius: 0.5rem;
+    background: linear-gradient(135deg, #0061f2 0%, #6900c7 100%);
+    color: #fff;
+    margin-right: 0.5rem;
+    flex-shrink: 0;
+}
+.app-brand-mark svg.feather {
+    height: 1rem;
+    width: 1rem;
+}
+.topnav .navbar-brand {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+}
+.app-search-wrap {
+    position: relative;
+    flex: 1 1 auto;
+    max-width: 30rem;
+}
+.app-search-wrap .form-control {
+    min-width: 12rem;
+}
+.app-search-kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.4rem;
+    height: 1.4rem;
+    padding: 0 0.3rem;
+    border-radius: 0.3rem;
+    border: 1px solid #d4dae3;
+    background: #fff;
+    color: #8c97a6;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1;
+}
+.app-search-results {
+    position: absolute;
+    top: calc(100% + 0.4rem);
+    left: 0;
+    right: 0;
+    z-index: 1055;
+    display: none;
+    max-height: 24rem;
+    overflow-y: auto;
+    padding: 0.35rem;
+    background: #fff;
+    border: 0;
+    border-radius: 0.5rem;
+    box-shadow: 0 0.75rem 2rem rgba(33, 40, 50, 0.2);
+}
+.app-search-results.show {
+    display: block;
+}
+.app-search-results .dropdown-header {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #a7aeb8;
+    padding: 0.5rem 0.6rem 0.3rem;
+}
+.app-search-results .dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 0.6rem;
+    border-radius: 0.4rem;
+    font-size: 0.875rem;
+    white-space: normal;
+}
+.app-search-results .dropdown-item .icon-stack {
+    height: 1.9rem;
+    width: 1.9rem;
+}
+.app-search-results .dropdown-item .icon-stack svg.feather {
+    height: 0.85rem;
+    width: 0.85rem;
+}
+.app-search-results .dropdown-item small {
+    display: block;
+    color: #a7aeb8;
+    font-size: 0.75rem;
+}
+.app-search-empty {
+    padding: 0.75rem 0.6rem;
+    font-size: 0.85rem;
+    color: #69707a;
+}
+
+/* ---------- Sidebar ---------- */
+.sidenav .sidenav-menu .nav .nav-link {
+    border-radius: 0.45rem;
+    margin-left: 0.5rem;
+    margin-right: 0.5rem;
+    padding-left: 0.65rem;
+}
+.sidenav .sidenav-menu .nav .nav-link .badge {
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 0.2rem 0.45rem;
+    border-radius: 10rem;
+}
+.sidenav-light .sidenav-menu-nested {
+    border-left-color: #e0e5ec;
+    margin-left: 1.6rem;
+    padding-left: 0.55rem;
+}
+.sidenav-menu-nested .nav-link {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+    font-size: 0.875rem;
+}
+.sidenav-menu-nested .nav-link .nav-link-icon svg.feather {
+    height: 0.9rem;
+    width: 0.9rem;
+}
+.sidenav-footer.app-sidenav-user {
+    height: auto;
+    padding-top: 0.85rem;
+    padding-bottom: 0.85rem;
+    border-top: 1px solid #e0e5ec;
+}
+.app-sidenav-balance {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 0.5rem 0.75rem;
+    padding: 0.65rem 0.75rem;
+    border-radius: 0.5rem;
+    background: #f2f6fc;
+    font-size: 0.8rem;
+    color: #69707a;
+}
+.app-sidenav-balance strong {
+    color: #212832;
+    font-size: 0.9rem;
+}
+.app-sidenav-balance a {
+    color: #0061f2;
+    font-weight: 600;
+    font-size: 0.75rem;
+}
+
+/* ---------- Code blocks ---------- */
+.app-code {
+    margin: 0;
+    padding: 1rem 1.1rem;
+    border-radius: 0.5rem;
+    background: #1b2430;
+    color: #e6edf7;
+    font-size: 0.8rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+    border: 1px solid #0f1620;
+}
+.app-code code {
+    color: inherit;
+    font-size: inherit;
+}
+.app-code-light {
+    margin: 0;
+    padding: 0.9rem 1rem;
+    border-radius: 0.5rem;
+    background: #f8fafc;
+    border: 1px solid #e0e5ec;
+    color: #363d47;
+    font-size: 0.8rem;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.app-code-light code {
+    color: inherit;
+    font-size: inherit;
+}
+
+/* ---------- Detail lists ---------- */
+.app-detail-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid #eef2f8;
+}
+.app-detail-row:last-child {
+    border-bottom: 0;
+}
+.app-detail-label {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 700;
+    color: #8c97a6;
+    margin-bottom: 0.15rem;
+}
+.app-detail-value {
+    font-weight: 600;
+    color: #212832;
+    font-size: 0.9rem;
+}
+.app-copy-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.25rem 0.55rem;
+    border-radius: 10rem;
+    background: #eef2f8;
+    color: #4a515b;
+    font-size: 0.75rem;
+    font-weight: 600;
+    border: 0;
+    cursor: pointer;
+}
+.app-copy-pill:hover {
+    background: #e0e5ec;
+}
+.app-copy-pill svg.feather {
+    height: 0.8rem;
+    width: 0.8rem;
+}
+
+/* ---------- Auth pages ---------- */
+.app-auth-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 2.25rem;
+    color: #fff;
+    text-align: center;
+}
+.app-auth-brand .app-brand-mark {
+    width: 3rem;
+    height: 3rem;
+    margin-right: 0;
+    background: rgba(255, 255, 255, 0.18);
+}
+.app-auth-brand .app-brand-mark svg.feather {
+    height: 1.5rem;
+    width: 1.5rem;
+}
+.app-auth-brand-name {
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+.app-auth-brand-tagline {
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.65);
+}
+body.app-auth-body {
+    background-color: #0061f2;
+    background-image: radial-gradient(circle at 15% 15%, rgba(105, 0, 199, 0.55) 0%, transparent 45%),
+        radial-gradient(circle at 85% 80%, rgba(0, 172, 105, 0.35) 0%, transparent 40%),
+        linear-gradient(135deg, #0061f2 0%, #3a1d9c 55%, #6900c7 100%);
+}
+.app-auth-card {
+    border-radius: 0.75rem;
+    overflow: hidden;
+}
+.app-auth-card .card-header {
+    background: #fff;
+    border-bottom: 1px solid #eef2f8;
+    padding: 1.5rem 1.75rem;
+    text-align: center;
+}
+.app-auth-card .app-auth-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.75rem;
+    background: #e7effd;
+    color: #0061f2;
+    margin-bottom: 0.75rem;
+}
+.app-auth-card .app-auth-icon svg.feather {
+    height: 1.4rem;
+    width: 1.4rem;
+}
+.app-auth-card .card-footer {
+    background: #f8fafc;
+    padding: 1rem 1.75rem;
+    text-align: center;
+}
+.app-auth-card .card-body {
+    padding: 1.75rem;
+}
+
+/* ---------- Public / landing ---------- */
+.app-public-nav {
+    border-bottom: 1px solid #eef2f8;
+}
+.app-hero {
+    position: relative;
+    overflow: hidden;
+    color: #fff;
+    background-color: #0061f2;
+    background-image: radial-gradient(circle at 12% 18%, rgba(105, 0, 199, 0.55) 0%, transparent 45%),
+        radial-gradient(circle at 88% 82%, rgba(0, 172, 105, 0.35) 0%, transparent 40%),
+        linear-gradient(135deg, #0061f2 0%, #3a1d9c 55%, #6900c7 100%);
+    padding-top: 4.5rem;
+    padding-bottom: 4.5rem;
+}
+.app-hero h1 {
+    color: #fff;
+}
+.app-hero-illustration {
+    background: rgba(255, 255, 255, 0.96);
+    border-radius: 1rem;
+    padding: 1.25rem;
+    box-shadow: 0 1.5rem 3rem rgba(10, 20, 50, 0.35);
+}
+.app-hero-illustration img {
+    width: 100%;
+    height: auto;
+}
+.app-section-label {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #0061f2;
+    margin-bottom: 0.35rem;
+}
+.app-step-number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background: #e7effd;
+    color: #0061f2;
+    font-weight: 700;
+    font-size: 1.15rem;
+    margin-bottom: 0.75rem;
+}
+.app-price-card {
+    border-radius: 0.75rem;
+    overflow: hidden;
+}
+.app-check-list {
+    list-style: none;
+    padding-left: 0;
+    margin-bottom: 0;
+}
+.app-check-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-bottom: 0.55rem;
+    font-size: 0.9rem;
+}
+.app-check-list li:last-child {
+    margin-bottom: 0;
+}
+.app-check-list svg.feather {
+    height: 1rem;
+    width: 1rem;
+    margin-top: 0.15rem;
+    flex-shrink: 0;
+    color: #00ac69;
+}
+
+/* ---------- Password strength ---------- */
+.app-strength {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.5rem;
+}
+.app-strength .progress {
+    height: 0.35rem;
+    flex: 1 1 auto;
+    background-color: #eef2f8;
+}
+.app-strength-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    min-width: 3.5rem;
+    text-align: right;
+}
+
+/* ---------- Misc ---------- */
+.app-section-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #a7aeb8;
+}
+.app-timeline {
+    position: relative;
+    padding-left: 1.6rem;
+}
+.app-timeline::before {
+    content: "";
+    position: absolute;
+    left: 0.42rem;
+    top: 0.35rem;
+    bottom: 0.35rem;
+    width: 2px;
+    background: #e0e5ec;
+}
+.app-timeline-item {
+    position: relative;
+    padding-bottom: 1.1rem;
+}
+.app-timeline-item:last-child {
+    padding-bottom: 0;
+}
+.app-timeline-item::before {
+    content: "";
+    position: absolute;
+    left: -1.38rem;
+    top: 0.3rem;
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    background: #0061f2;
+    box-shadow: 0 0 0 3px #e7effd;
+}
+.app-timeline-success::before { background: #00ac69; box-shadow: 0 0 0 3px #dff5ec; }
+.app-timeline-warning::before { background: #f4a100; box-shadow: 0 0 0 3px #fdf1d9; }
+.app-timeline-danger::before { background: #e81500; box-shadow: 0 0 0 3px #fbdcd8; }
+
+.app-chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    font-size: 0.8rem;
+    color: #69707a;
+}
+.app-chart-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+.app-chart-legend i {
+    display: inline-block;
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+}
+.app-ratio {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: 50%;
+    font-size: 0.72rem;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+/* Navbar user toggle image sizing (theme sets img-fluid only) */
+.dropdown-user > .dropdown-toggle img {
+    height: 2.25rem;
+    width: 2.25rem;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+/* Custom select arrow keeps consistent height in toolbars */
+.app-toolbar .form-select-sm,
+.app-toolbar .form-control-sm {
+    height: calc(1.5em + 1rem + 2px);
+}
+
+/* ---------- Navbar notification badge ---------- */
+.app-nav-badge {
+    font-size: 0.62rem;
+    padding: 0.2rem 0.4rem;
+    min-width: 1.15rem;
+    border: 2px solid #fff;
+    line-height: 1;
+}
+.topnav .nav-item.dropdown-notifications .dropdown-menu {
+    min-width: 21rem;
+    max-width: 24rem;
+}
+@media (max-width: 575.98px) {
+    .topnav .nav-item.dropdown-notifications .dropdown-menu {
+        min-width: 17rem;
+    }
+}
+
+/* ---------- Page spacing (app shell) ---------- */
+.app-page {
+    padding-bottom: 0.5rem;
+}
+.app-page > .row > [class*="col-"] > .card:last-child,
+.app-page > .card:last-child {
+    margin-bottom: 1.5rem;
+}
+
+/* ---------- Auth page card positioning ---------- */
+.app-auth-body .row > [class*="col-"] > .app-auth-card,
+.app-auth-body .row > .app-auth-card {
+    margin-top: 2rem;
+    margin-bottom: 2.5rem;
+}
+.app-auth-body .app-auth-card .card-body {
+    padding: 1.75rem;
+}
+.app-auth-body .app-auth-card .card-header {
+    padding: 1.4rem 1.75rem;
+}
+.app-auth-body .app-auth-card .card-footer {
+    padding: 0.95rem 1.75rem;
+    font-size: 0.85rem;
+}
+.app-auth-body .app-auth-brand {
+    padding-top: 0.5rem;
+}
+.app-auth-body .footer-admin.footer-dark a:hover {
+    color: #fff;
+}
+.app-auth-options {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+.app-auth-alt {
+    display: flex;
+    gap: 0.5rem;
+}
+.app-auth-alt .btn {
+    flex: 1 1 0;
+}
+.app-auth-features {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 1.25rem;
+    font-size: 0.8rem;
+    color: rgba(255, 255, 255, 0.75);
+    margin-top: 1.75rem;
+    margin-bottom: 0.5rem;
+}
+.app-auth-features li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+.app-auth-features svg.feather {
+    height: 0.9rem;
+    width: 0.9rem;
+}
+
+/* ---------- Error pages ---------- */
+.app-error-page {
+    padding-top: 3.5rem;
+    padding-bottom: 3rem;
+}
+.app-error-code {
+    display: inline-block;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #0061f2;
+    background: #e7effd;
+    border-radius: 10rem;
+    padding: 0.3rem 0.8rem;
+    margin-bottom: 1rem;
+}
+.app-error-brand {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 600;
+    color: #212832;
+    margin-bottom: 1.75rem;
+}
+.app-error-brand .app-brand-mark {
+    width: 1.75rem;
+    height: 1.75rem;
+}
+.app-error-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+}
+
+/* ---------- Public / landing extras ---------- */
+.app-public-brand {
+    display: inline-flex;
+    align-items: center;
+    font-weight: 600;
+    color: #212832;
+}
+.app-hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    border-radius: 10rem;
+    padding: 0.4rem 0.85rem;
+    margin-bottom: 1.1rem;
+}
+.app-hero-badge svg.feather {
+    height: 0.85rem;
+    width: 0.85rem;
+}
+.app-hero-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    margin-top: 2.25rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+.app-hero-stat-value {
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.1;
+}
+.app-hero-stat-label {
+    font-size: 0.8rem;
+    color: rgba(255, 255, 255, 0.65);
+}
+.app-feature-card {
+    transition: transform 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+.app-feature-card:hover {
+    transform: translateY(-0.25rem);
+    box-shadow: 0 0.75rem 1.75rem rgba(33, 40, 50, 0.12) !important;
+}
+.app-public-footer {
+    border-top: 1px solid #eef2f8;
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+}
+.app-public-footer a {
+    color: #69707a;
+}
+.app-public-footer a:hover {
+    color: #0061f2;
+}
+.app-step-card {
+    height: 100%;
+    border: 0;
+}
+.app-step-card .app-step-number {
+    margin-bottom: 1rem;
+}
+.app-code-preview {
+    background: #1b2430;
+    color: #e6edf7;
+    border-radius: 0.75rem;
+    padding: 1rem 1.2rem;
+    font-family: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-size: 0.78rem;
+    line-height: 1.65;
+    margin: 0;
+    box-shadow: 0 1.5rem 3rem rgba(10, 20, 50, 0.35);
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.app-code-preview .tok-cmd { color: #7ee787; }
+.app-code-preview .tok-arg { color: #79c0ff; }
+.app-code-preview .tok-val { color: #ffa657; }
+.app-code-preview .tok-comment { color: #8b949e; }
+.app-public-cta {
+    border-radius: 1rem;
+    overflow: hidden;
+    color: #fff;
+    background-color: #0061f2;
+    background-image: radial-gradient(circle at 15% 20%, rgba(105, 0, 199, 0.6) 0%, transparent 50%),
+        linear-gradient(135deg, #0061f2 0%, #3a1d9c 60%, #6900c7 100%);
+    padding: 2.75rem 2rem;
+}
+.app-public-cta h2 { color: #fff; }
+.app-list-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.85rem;
+    height: 1.85rem;
+    border-radius: 0.45rem;
+    flex-shrink: 0;
+}
+.app-list-icon svg.feather {
+    height: 0.9rem;
+    width: 0.9rem;
+}
+
+/* ---------- Guide page ---------- */
+.app-guide-step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: #e7effd;
+    color: #0061f2;
+    font-weight: 700;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+}
+
+/* ---------- Print ---------- */
+@media print {
+    .topnav, #layoutSidenav_nav, .footer-admin, .app-toast-container, .page-header .btn {
+        display: none !important;
+    }
+    #layoutSidenav_content { margin-left: 0 !important; }
+    body.nav-fixed { padding-top: 0 !important; }
+    .page-header { box-shadow: none !important; }
+}
+
+@media (max-width: 575.98px) {
+    .app-search-input { width: 100%; }
+    .app-stat-value { font-size: 1.35rem; }
+    .page-header .page-header-content .page-header-title { font-size: 1.5rem; }
+}
+
+/* ---------- Legal pages ---------- */
+.app-legal h5 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #212832;
+    margin-top: 1.5rem;
+    margin-bottom: 0.6rem;
+}
+.app-legal h5:first-child {
+    margin-top: 0;
+}
+.app-legal p,
+.app-legal li {
+    color: #5c6470;
+    font-size: 0.92rem;
+    line-height: 1.7;
+}
+.app-legal ul {
+    padding-left: 1.25rem;
+    margin-bottom: 0.75rem;
+}
+.app-legal li {
+    margin-bottom: 0.35rem;
+}
+
+/* ---------- Header breadcrumb contrast ---------- */
+.page-header.page-header-dark .breadcrumb .breadcrumb-item {
+    color: rgba(255, 255, 255, 0.92);
+}
+.page-header.page-header-dark .breadcrumb .breadcrumb-item a {
+    color: rgba(255, 255, 255, 0.8);
+}
+.page-header.page-header-dark .breadcrumb .breadcrumb-item a:hover {
+    color: #fff;
+}
+.page-header.page-header-dark .breadcrumb .breadcrumb-item + .breadcrumb-item::before {
+    color: rgba(255, 255, 255, 0.55);
+}
+
+/* ---------- User avatar (profile page) ---------- */
+.app-user-avatar {
+    width: 56px;
+    height: 56px;
+    object-fit: cover;
+    border-radius: 50%;
+    background-color: #f1f3f5;
+    border: 2px solid #e3e6ec;
+}
+
+/* ---------- Inline icons ---------- */
+.app-icon-xs {
+    width: 0.9rem;
+    height: 0.9rem;
+    vertical-align: -0.125em;
+}
+.app-badge-icon {
+    width: 0.75rem;
+    height: 0.75rem;
+    vertical-align: -0.1em;
+}
+.icon-stack.app-icon-stack-sm {
+    width: 2.5rem;
+    height: 2.5rem;
+    flex-shrink: 0;
+}
+.icon-stack.app-icon-stack-sm svg.feather {
+    width: 1.1rem;
+    height: 1.1rem;
+}
+
+/* ---------- Progress bars (RouterOS resource usage) ---------- */
+.app-progress {
+    height: 0.6rem;
+    border-radius: 10rem;
+}
+.app-progress .progress-bar {
+    border-radius: 10rem;
+    transition: width 0.4s ease-in-out;
+}
