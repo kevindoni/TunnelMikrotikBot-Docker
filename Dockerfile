@@ -21,9 +21,9 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY composer.json ./
+COPY docker-dependencies.json ./composer.lock
 
-RUN php -r '$path = "composer.json"; $composer = json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR); unset($composer["require-dev"]); file_put_contents($path, json_encode($composer, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL);' \
-    && composer install \
+RUN composer install \
     --no-dev \
     --no-interaction \
     --prefer-dist \

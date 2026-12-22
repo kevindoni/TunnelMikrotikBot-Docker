@@ -138,10 +138,11 @@ Docker Compose menyediakan PHP-FPM, Nginx, MySQL, worker queue, scheduler Larave
 dan Mailpit untuk email development. Compose dapat dijalankan langsung dari hasil
 clone repository; file `.env.docker` lokal bersifat opsional.
 
-Image Docker menyelesaikan dependency production dari `composer.json` saat build
-setelah mengabaikan `require-dev` di dalam build stage. Ini diperlukan karena
-PHP-FPM production memakai PHP 8.1, sedangkan versi terbaru Laravel Pint pada
-`require-dev` membutuhkan PHP yang lebih baru.
+Image Docker memakai `docker-dependencies.json` sebagai salinan lockfile
+production. File tersebut disalin menjadi `composer.lock` hanya di dalam build
+stage, karena Docker Manager pada deployment ini tidak selalu memasukkan file
+bernama `composer.lock` ke build context. Dependency production tetap sama dengan
+versi yang diuji aplikasi.
 Lockfile aplikasi tetap tersedia untuk development, tetapi tidak dijadikan input
 wajib Docker karena Docker Manager dapat memakai build context berbeda pada tahap
 build dan deploy.
