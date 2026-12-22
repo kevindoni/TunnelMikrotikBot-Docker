@@ -1,4 +1,22 @@
-FROM composer:2 AS vendor
+FROM php:8.1-cli-bookworm AS vendor
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        libcurl4-openssl-dev \
+        libonig-dev \
+        libxml2-dev \
+        libzip-dev \
+        unzip \
+    && docker-php-ext-install -j"$(nproc)" \
+        curl \
+        mbstring \
+        pdo_mysql \
+        sockets \
+        xml \
+        zip \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
@@ -10,8 +28,7 @@ RUN composer install \
     --prefer-dist \
     --no-progress \
     --optimize-autoloader \
-    --no-scripts \
-    --ignore-platform-req=php
+    --no-scripts
 
 FROM php:8.1-fpm-bookworm
 
