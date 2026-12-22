@@ -182,6 +182,12 @@ docker compose --env-file .env.docker down
 `db_data` dan `app_storage` adalah named volume Docker. Jangan menjalankan
 `docker compose down -v` kecuali memang ingin menghapus database dan file storage.
 
+Jika deployment sebelumnya sudah membuat volume MySQL dengan password berbeda,
+gunakan kembali password tersebut di `.env.docker`. MySQL hanya membaca
+`MYSQL_PASSWORD` saat volume pertama kali dibuat. Untuk instalasi baru, nilai
+`MYSQL_*` pada `.env.docker` dipakai oleh database dan otomatis menjadi fallback
+`DB_*` untuk Laravel.
+
 Aplikasi ini saya buat sambil belajar di [parsinta](https://parsinta.com)
 
 silahkan anda kalau ma belajar laravel juga kunjungi parsinta.
