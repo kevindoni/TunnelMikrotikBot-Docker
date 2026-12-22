@@ -22,14 +22,18 @@
                         <label class="small mb-1" for="edit_password">Password</label>
                         <div class="input-group">
                             <input class="form-control @error('password') is-invalid @enderror" id="edit_password"
-                                name="password" type="password" value="{{ old('password', $tunnel->password) }}"
-                                placeholder="Password" autocomplete="new-password" required />
+                                name="password" type="password" value="{{ old('password', $tunnel->protocolKey() === 'wireguard' ? '' : $tunnel->password) }}"
+                                placeholder="{{ $tunnel->protocolKey() === 'wireguard' ? 'Opsional (tidak dipakai WireGuard)' : 'Password' }}"
+                                autocomplete="new-password" {{ $tunnel->protocolKey() === 'wireguard' ? '' : 'required' }} />
                             <button class="btn btn-outline-secondary" type="button" data-toggle-password="#edit_password"
                                 aria-label="Tampilkan password"><i data-feather="eye"></i></button>
                             @error('password')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
+                        @if ($tunnel->protocolKey() === 'wireguard')
+                            <div class="form-text">Koneksi WireGuard memakai keypair; password tidak diperlukan.</div>
+                        @endif
                     </div>
                     <div class="row gx-3">
                         <div class="col-sm-4">

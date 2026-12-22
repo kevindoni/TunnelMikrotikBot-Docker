@@ -55,7 +55,7 @@ class TunnelPackageTest extends TestCase
         if ($expectedProfile !== []) {
             $addTunnel->withArgs(function ($name, $pass, $local, $remote, $profile) use ($expectedProfile) {
                 return $profile === $expectedProfile[0];
-            });
+            })->andReturnNull();
         } else {
             $addTunnel->andReturnNull();
         }

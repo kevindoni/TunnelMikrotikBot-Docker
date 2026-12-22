@@ -19,6 +19,26 @@
                     <form action="{{ route('tunnels.store') }}" method="post" data-loading>
                         @csrf
                         <div class="mb-3">
+                            <label class="small mb-1" for="protocol">Protokol VPN</label>
+                            <select class="form-select @error('protocol') is-invalid @enderror" name="protocol" id="protocol" required>
+                                @php $selectedProtocol = old('protocol', \App\Support\TunnelProtocols::defaultKey()); @endphp
+                                @foreach ($protocols as $protocol)
+                                    <option value="{{ $protocol['key'] }}"
+                                        data-label="{{ $protocol['label'] }}"
+                                        data-transport="{{ $protocol['transport'] }}"
+                                        data-port="{{ $protocol['port'] }}"
+                                        data-description="{{ $protocol['description'] }}"
+                                        {{ $selectedProtocol === $protocol['key'] ? 'selected' : '' }}>
+                                        {{ $protocol['label'] }} ({{ $protocol['transport'] }} :{{ $protocol['port'] }})
+                                    </option>
+                                @endforeach
+                            </select>
+                            @error('protocol')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                            <div class="form-text" id="protocolInfo"></div>
+                        </div>
+                        <div class="mb-3">
                             <label class="small mb-1" for="server">Server</label>
                             <select class="form-select @error('server') is-invalid @enderror" name="server" id="server" required>
                                 <option value="" disabled {{ old('server') ? '' : 'selected' }}>Pilih Server Tunnel Anda</option>
@@ -62,7 +82,7 @@
                             </div>
                         </div>
                         <div class="mb-3">
-                            <label class="small mb-1" for="password">Password</label>
+                            <label class="small mb-1" for="password" id="passwordLabel">Password</label>
                             <div class="input-group">
                                 <span class="input-group-text"><i data-feather="lock"></i></span>
                                 <input class="form-control @error('password') is-invalid @enderror" id="password"
@@ -164,6 +184,36 @@
 
                 select.addEventListener('change', sync);
                 sync();
+            })();
+
+            (function () {
+                var protocol = document.getElementById('protocol');
+                var info = document.getElementById('protocolInfo');
+                var password = document.getElementById('password');
+                var passwordLabel = document.getElementById('passwordLabel');
+                if (!protocol || !info) return;
+
+                function syncProtocol() {
+                    var opt = protocol.options[protocol.selectedIndex];
+                    if (!opt) return;
+                    var label = opt.getAttribute('data-label') || '';
+                    var transport = opt.getAttribute('data-transport') || '';
+                    var port = opt.getAttribute('data-port') || '';
+                    var description = opt.getAttribute('data-description') || '';
+                    info.textContent = description + ' Port server: ' + transport + ' ' + port + '.';
+
+                    var isWireguard = protocol.value === 'wireguard';
+                    if (password) {
+                        password.required = !isWireguard;
+                        password.placeholder = isWireguard ? 'Opsional (tidak dipakai WireGuard)' : 'Minimal 6 karakter';
+                    }
+                    if (passwordLabel) {
+                        passwordLabel.textContent = isWireguard ? 'Password (opsional untuk WireGuard)' : 'Password';
+                    }
+                }
+
+                protocol.addEventListener('change', syncProtocol);
+                syncProtocol();
             })();
         </script>
     @endpush

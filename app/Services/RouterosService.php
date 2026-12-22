@@ -231,14 +231,58 @@ class RouterosService
         }
     }
 
-    public function addTunnel($name, $pass, $localaddress, $remoteadress, $mainprofile)
+    /**
+     * Buat atau ambil PPP secret / peer WireGuard untuk satu tunnel.
+     *
+     * @param  string  $protocol  l2tp|pptp|sstp|openvpn|wireguard
+     */
+    public function addTunnel($name, $pass, $localaddress, $remoteadress, $mainprofile, $protocol = 'l2tp', $wgPublicKey = null)
     {
+        $protocol = strtolower((string) ($protocol ?: 'l2tp'));
+
+        if ($protocol === 'wireguard') {
+            if (empty($wgPublicKey)) {
+                throw new RuntimeException('Public key WireGuard klien belum tersedia.');
+            }
+
+            $server = $this->ensureWireguardServer();
+
+            $query = (new Query('/interface/wireguard/peers/add'))
+                ->equal('interface', $server['name'])
+                ->equal('public-key', $wgPublicKey)
+                ->equal('allowed-address', $remoteadress . '/32')
+                ->equal('comment', strtoupper($name));
+
+            $raw = $this->client()->query($query)->read(false);
+            $this->assertNoTrap($raw, 'tambah peer WireGuard ' . $name);
+
+            $rateLimit = trim((string) (\App\Support\TunnelPackages::find($mainprofile)['rate_limit'] ?? ''));
+            if ($rateLimit !== '') {
+                $queue = (new Query('/queue/simple/add'))
+                    ->equal('name', 'wg-' . $name)
+                    ->equal('target', $remoteadress . '/32')
+                    ->equal('max-limit', $rateLimit)
+                    ->equal('comment', strtoupper($name) . '-WG');
+
+                $raw = $this->client()->query($queue)->read(false);
+                $this->assertNoTrap($raw, 'tambah queue WireGuard ' . $name);
+            }
+
+            if (empty($server['public_key'])) {
+                throw new RuntimeException('Public key server WireGuard tidak tersedia di RouterOS.');
+            }
+
+            return $server['public_key'];
+        }
+
         if (! $this->profileExists($mainprofile)) {
             throw new RuntimeException(
                 'PPP profile "' . $mainprofile . '" belum tersedia di RouterOS. '
                 . 'Jalankan "php artisan tunnels:sync-profiles" atau buat profile tersebut di RouterOS.'
             );
         }
+
+        $service = \App\Support\TunnelProtocols::service($protocol) ?? 'l2tp';
 
         $query = new Query('/ppp/secret/add');
         $query->equal('name', $name);
@@ -251,7 +295,7 @@ class RouterosService
         }
         $query->equal('comment', strtoupper($name));
         $query->equal('profile', $mainprofile);
-        $query->equal('service', 'l2tp');
+        $query->equal('service', $service);
 
         $raw = $this->client()->query($query)->read(false);
         $this->assertNoTrap($raw, 'tambah PPP secret ' . $name);
@@ -260,11 +304,293 @@ class RouterosService
     }
 
     /**
-     * Hapus artefak tunnel (PPP secret dan NAT) yang sempat dibuat saat rollback.
+     * Pastikan interface WireGuard server ada beserta alamat gateway tunnel.
+     *
+     * @return array{name: string, port: int, public_key: string, private_key: string}
+     */
+    public function ensureWireguardServer(): array
+    {
+        $name = \App\Support\TunnelProtocols::wireguardInterface();
+        $port = \App\Support\TunnelProtocols::port('wireguard');
+
+        $record = $this->findFirstRecord('/interface/wireguard/print', 'name', $name);
+
+        if ($record === null) {
+            $raw = $this->client()->query((new Query('/interface/wireguard/add'))
+                ->equal('name', $name)
+                ->equal('listen-port', (string) $port)
+                ->equal('mtu', '1420'))->read(false);
+            $this->assertNoTrap($raw, 'tambah interface WireGuard ' . $name);
+
+            $record = $this->findFirstRecord('/interface/wireguard/print', 'name', $name);
+
+            if ($record === null) {
+                throw new RuntimeException('Interface WireGuard "' . $name . '" gagal dibuat di RouterOS.');
+            }
+        } elseif ((int) ($record['listen-port'] ?? 0) !== $port && isset($record['.id'])) {
+            $raw = $this->client()->query((new Query('/interface/wireguard/set'))
+                ->equal('.id', $record['.id'])
+                ->equal('listen-port', (string) $port))->read(false);
+            $this->assertNoTrap($raw, 'perbarui port WireGuard ' . $name);
+        }
+
+        $addresses = $this->parseRecords(
+            $this->client()->query((new Query('/ip/address/print'))->where('interface', $name))->read(false)
+        );
+        $addressRecord = null;
+
+        foreach ($addresses as $address) {
+            if (($address['interface'] ?? '') === $name) {
+                $addressRecord = $address;
+
+                break;
+            }
+        }
+
+        $gatewayAddress = self::PROFILE_LOCAL_ADDRESS . '/24';
+
+        if ($addressRecord === null) {
+            $raw = $this->client()->query((new Query('/ip/address/add'))
+                ->equal('address', $gatewayAddress)
+                ->equal('interface', $name)
+                ->equal('comment', 'TunnelMikrotikBot-WG'))->read(false);
+            $this->assertNoTrap($raw, 'tambah alamat WireGuard ' . $name);
+        } elseif (($addressRecord['address'] ?? '') !== $gatewayAddress && isset($addressRecord['.id'])) {
+            $raw = $this->client()->query((new Query('/ip/address/set'))
+                ->equal('.id', $addressRecord['.id'])
+                ->equal('address', $gatewayAddress))->read(false);
+            $this->assertNoTrap($raw, 'perbarui alamat WireGuard ' . $name);
+        }
+
+        return [
+            'name' => $name,
+            'port' => $port,
+            'public_key' => (string) ($record['public-key'] ?? ''),
+            'private_key' => (string) ($record['private-key'] ?? ''),
+        ];
+    }
+
+    /**
+     * Siapkan server semua protokol VPN di RouterOS secara idempoten.
+     *
+     * @return array<int, string> ringkasan perubahan/status
+     */
+    public function ensureProtocolServers(): array
+    {
+        $report = [];
+        $certificate = $this->ensureTunnelCertificate();
+        $report[] = 'certificate: ' . $certificate;
+
+        // PPTP
+        $pptp = $this->findFirstRecord('/interface/pptp-server/server/print');
+        $pptpWanted = [
+            'enabled' => 'true',
+            'default-profile' => 'default',
+            'authentication' => 'mschap1,mschap2',
+        ];
+        if ($pptp === null || $this->recordDiffers($pptp, $pptpWanted)) {
+            $raw = $this->client()->query((new Query('/interface/pptp-server/server/set'))
+                ->equal('enabled', 'yes')
+                ->equal('default-profile', 'default')
+                ->equal('authentication', 'mschap1,mschap2'))->read(false);
+            $this->assertNoTrap($raw, 'aktifkan server PPTP');
+            $report[] = 'pptp: diaktifkan';
+        } else {
+            $report[] = 'pptp: siap';
+        }
+
+        // SSTP
+        $sstpPort = \App\Support\TunnelProtocols::port('sstp');
+        $sstp = $this->findFirstRecord('/interface/sstp-server/server/print');
+        $sstpWanted = [
+            'enabled' => 'true',
+            'port' => (string) $sstpPort,
+            'default-profile' => 'default',
+            'certificate' => $certificate,
+        ];
+        if ($sstp === null || $this->recordDiffers($sstp, $sstpWanted)) {
+            $raw = $this->client()->query((new Query('/interface/sstp-server/server/set'))
+                ->equal('enabled', 'yes')
+                ->equal('port', (string) $sstpPort)
+                ->equal('certificate', $certificate)
+                ->equal('default-profile', 'default'))->read(false);
+            $this->assertNoTrap($raw, 'aktifkan server SSTP');
+            $report[] = 'sstp: diaktifkan di port ' . $sstpPort;
+        } else {
+            $report[] = 'sstp: siap di port ' . $sstpPort;
+        }
+
+        // OpenVPN
+        $ovpnName = 'ovpn-tunnel';
+        $ovpnPort = \App\Support\TunnelProtocols::port('openvpn');
+        $ovpn = $this->findFirstRecord('/interface/ovpn-server/server/print', 'name', $ovpnName);
+        $ovpnWanted = [
+            'disabled' => 'false',
+            'port' => (string) $ovpnPort,
+            'protocol' => 'udp',
+            'certificate' => $certificate,
+            'default-profile' => 'default',
+            'cipher' => 'aes256-gcm',
+            'auth' => 'sha256',
+        ];
+        if ($ovpn === null) {
+            $raw = $this->client()->query((new Query('/interface/ovpn-server/server/add'))
+                ->equal('name', $ovpnName)
+                ->equal('port', (string) $ovpnPort)
+                ->equal('protocol', 'udp')
+                ->equal('mode', 'ip')
+                ->equal('certificate', $certificate)
+                ->equal('default-profile', 'default')
+                ->equal('auth', 'sha256')
+                ->equal('cipher', 'aes256-gcm')
+                ->equal('disabled', 'yes'))->read(false);
+            $this->assertNoTrap($raw, 'tambah server OpenVPN');
+
+            $ovpn = $this->findFirstRecord('/interface/ovpn-server/server/print', 'name', $ovpnName);
+            $report[] = 'openvpn: dibuat di port ' . $ovpnPort;
+        }
+        if ($ovpn !== null && $this->recordDiffers($ovpn, $ovpnWanted)) {
+            if (! isset($ovpn['.id'])) {
+                throw new RuntimeException('Server OpenVPN tidak memiliki .id di RouterOS.');
+            }
+            $raw = $this->client()->query((new Query('/interface/ovpn-server/server/set'))
+                ->equal('.id', $ovpn['.id'])
+                ->equal('disabled', 'no')
+                ->equal('port', (string) $ovpnPort)
+                ->equal('protocol', 'udp')
+                ->equal('certificate', $certificate)
+                ->equal('default-profile', 'default')
+                ->equal('cipher', 'aes256-gcm')
+                ->equal('auth', 'sha256'))->read(false);
+            $this->assertNoTrap($raw, 'perbarui server OpenVPN');
+            $report[] = 'openvpn: diaktifkan di port ' . $ovpnPort;
+        } elseif ($ovpn !== null) {
+            $report[] = 'openvpn: siap di port ' . $ovpnPort;
+        }
+
+        // WireGuard
+        $wg = $this->ensureWireguardServer();
+        $report[] = 'wireguard: ' . $wg['name'] . ' port ' . $wg['port'];
+
+        return $report;
+    }
+
+    /**
+     * Buat CA dan sertifikat server untuk SSTP/OpenVPN bila belum ada.
+     */
+    protected function ensureTunnelCertificate(): string
+    {
+        $caName = 'tunnel-ca';
+        $certName = 'tunnel-cert';
+
+        $ca = $this->findFirstRecord('/certificate/print', 'name', $caName);
+
+        if ($ca === null) {
+            $raw = $this->client()->query((new Query('/certificate/add'))
+                ->equal('name', $caName)
+                ->equal('common-name', 'TunnelMikrotikBot CA')
+                ->equal('key-usage', 'key-cert-sign,crl-sign')
+                ->equal('days-valid', '3650'))->read(false);
+            $this->assertNoTrap($raw, 'tambah CA tunnel');
+
+            $ca = $this->findFirstRecord('/certificate/print', 'name', $caName);
+        }
+
+        if ($ca !== null && ($ca['authority'] ?? 'false') !== 'true' && isset($ca['.id'])) {
+            $raw = $this->client()->query((new Query('/certificate/sign'))
+                ->equal('.id', $ca['.id']))->read(false);
+            $this->assertNoTrap($raw, 'tanda tangani CA tunnel');
+            $this->waitForCertificate($caName, fn (array $record) => ($record['authority'] ?? 'false') === 'true');
+        }
+
+        $cert = $this->findFirstRecord('/certificate/print', 'name', $certName);
+
+        if ($cert === null) {
+            $raw = $this->client()->query((new Query('/certificate/add'))
+                ->equal('name', $certName)
+                ->equal('common-name', 'tunnelmikrotikbot')
+                ->equal('key-usage', 'tls-server')
+                ->equal('days-valid', '3650'))->read(false);
+            $this->assertNoTrap($raw, 'tambah sertifikat tunnel');
+
+            $cert = $this->findFirstRecord('/certificate/print', 'name', $certName);
+        }
+
+        if ($cert !== null && ($cert['issued'] ?? 'false') !== 'true' && isset($cert['.id'])) {
+            $raw = $this->client()->query((new Query('/certificate/sign'))
+                ->equal('.id', $cert['.id'])
+                ->equal('ca', $caName))->read(false);
+            $this->assertNoTrap($raw, 'tanda tangani sertifikat tunnel');
+            $this->waitForCertificate($certName, fn (array $record) => ($record['issued'] ?? 'false') === 'true');
+        }
+
+        return $certName;
+    }
+
+    /**
+     * Tunggu proses signing sertifikat RouterOS selesai (maksimal beberapa detik).
+     *
+     * @param  callable(array<string, string>): bool  $ready
+     */
+    protected function waitForCertificate(string $name, callable $ready): void
+    {
+        for ($i = 0; $i < 20; $i++) {
+            $record = $this->findFirstRecord('/certificate/print', 'name', $name);
+
+            if ($record !== null && $ready($record)) {
+                return;
+            }
+
+            usleep(500000);
+        }
+    }
+
+    /**
+     * @return array<string, string>|null
+     */
+    protected function findFirstRecord(string $command, ?string $key = null, ?string $value = null): ?array
+    {
+        $query = new Query($command);
+        if ($key !== null && $value !== null) {
+            $query->where($key, $value);
+        }
+
+        $raw = $this->client()->query($query)->read(false);
+
+        if (in_array('!trap', $raw, true) || in_array('!fatal', $raw, true)) {
+            return null;
+        }
+
+        foreach ($this->parseRecords($raw) as $record) {
+            if ($key === null || ($record[$key] ?? null) === $value) {
+                return $record;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, string> $record
+     * @param array<string, string> $wanted
+     */
+    protected function recordDiffers(array $record, array $wanted): bool
+    {
+        foreach ($wanted as $key => $value) {
+            if (strtolower((string) ($record[$key] ?? '')) !== strtolower($value)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Hapus artefak tunnel (PPP secret / peer WireGuard dan NAT) yang sempat dibuat.
      *
      * @param array<int, string> $natPorts
      */
-    public function removeTunnelArtifacts(string $name, array $natPorts = [], bool $removeSecret = true): void
+    public function removeTunnelArtifacts(string $name, array $natPorts = [], bool $removeSecret = true, string $protocol = 'l2tp'): void
     {
         $client = $this->client();
 
@@ -285,6 +611,30 @@ class RouterosService
         }
 
         if (! $removeSecret) {
+            return;
+        }
+
+        if (strtolower($protocol) === 'wireguard') {
+            $raw = $client->query((new Query('/interface/wireguard/peers/print'))->where('comment', strtoupper($name)))->read(false);
+
+            if (! in_array('!trap', $raw, true) && ! in_array('!fatal', $raw, true)) {
+                foreach ($this->parseRecords($raw) as $row) {
+                    if (isset($row['.id']) && strtoupper((string) ($row['comment'] ?? '')) === strtoupper($name)) {
+                        $client->query((new Query('/interface/wireguard/peers/remove'))->equal('.id', $row['.id']))->read(false);
+                    }
+                }
+            }
+
+            $raw = $client->query((new Query('/queue/simple/print'))->where('comment', strtoupper($name) . '-WG'))->read(false);
+
+            if (! in_array('!trap', $raw, true) && ! in_array('!fatal', $raw, true)) {
+                foreach ($this->parseRecords($raw) as $row) {
+                    if (isset($row['.id']) && strtoupper((string) ($row['comment'] ?? '')) === strtoupper($name) . '-WG') {
+                        $client->query((new Query('/queue/simple/remove'))->equal('.id', $row['.id']))->read(false);
+                    }
+                }
+            }
+
             return;
         }
 

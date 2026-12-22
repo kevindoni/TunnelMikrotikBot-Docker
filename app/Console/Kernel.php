@@ -4,6 +4,7 @@ namespace App\Console;
 
 use App\Console\Commands\ProcessTunnelExpiry;
 use App\Console\Commands\SyncTunnelProfiles;
+use App\Console\Commands\SyncTunnelProtocols;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 
@@ -17,6 +18,7 @@ class Kernel extends ConsoleKernel
     protected $commands = [
         ProcessTunnelExpiry::class,
         SyncTunnelProfiles::class,
+        SyncTunnelProtocols::class,
     ];
 
     /**

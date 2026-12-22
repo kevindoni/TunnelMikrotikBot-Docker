@@ -16,7 +16,7 @@
                         <li class="mb-2">Pastikan saldo akun Anda mencukupi (biaya paket mulai Rp. {{ formatRupiah(\App\Support\TunnelPackages::minPrice()) }} per tunnel). Topup melalui menu
                             <a href="{{ route('topup.create') }}">Topup Saldo</a>.
                         </li>
-                        <li class="mb-2">Buka menu <a href="{{ route('tunnels.create') }}">Buat Tunnel</a>, pilih server dan paket, lalu isi username dan password.</li>
+                        <li class="mb-2">Buka menu <a href="{{ route('tunnels.create') }}">Buat Tunnel</a>, pilih protokol VPN, server, dan paket, lalu isi username dan password.</li>
                         <li class="mb-0">Setelah dibuat, Anda mendapat 3 port akses: <strong>API, Winbox, dan Web</strong> yang
                             diarahkan ke IP tunnel Anda.</li>
                     </ol>
@@ -52,10 +52,33 @@
                     <span class="app-guide-step me-2">2</span> Konfigurasi MikroTik
                 </div>
                 <div class="card-body">
-                    <p class="small">Buka detail tunnel Anda, lalu copy <strong>Script L2TP</strong> dan paste di terminal MikroTik:</p>
+                    <p class="small">Buka detail tunnel Anda, lalu copy <strong>Script VPN</strong> sesuai protokol yang dipilih dan paste di terminal MikroTik. Script otomatis membuat akun klien (L2TP/PPTP/SSTP/OpenVPN) atau peer WireGuard beserta route-nya.</p>
+                    <div class="table-responsive mb-3">
+                        <table class="table table-sm app-table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Protokol</th>
+                                    <th>Transport</th>
+                                    <th>Port Server</th>
+                                    <th>Keterangan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (\App\Support\TunnelProtocols::all() as $protocol)
+                                    <tr>
+                                        <td class="fw-600">{{ $protocol['label'] }}</td>
+                                        <td class="small">{{ $protocol['transport'] }}</td>
+                                        <td><code>{{ $protocol['port'] }}</code></td>
+                                        <td class="small text-gray-600">{{ $protocol['description'] }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="small">Contoh script klien L2TP:</p>
                     <pre class="app-code"><code>/interface l2tp-client add connect-to=... user=... password=... name=... disabled=no</code></pre>
                     <p class="small mb-0">Anda dapat menyalin script langsung melalui tombol <strong>Copy Script</strong> di halaman
-                        detail tunnel.</p>
+                        detail tunnel. Untuk WireGuard, keypair klien dibuat otomatis dan public key server ditampilkan di detail tunnel.</p>
                 </div>
             </div>
 

@@ -9,6 +9,7 @@ use App\Services\RouterosService;
 use App\Services\TunnelRenewalService;
 use App\Support\Csv;
 use App\Support\TunnelPackages;
+use App\Support\TunnelProtocols;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -74,7 +75,7 @@ class TunnelController extends Controller
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
             Csv::put($out, [
-                'No', 'Username', 'Server', 'Paket', 'URL', 'Remote API', 'Port API', 'Port Winbox', 'Port Web',
+                'No', 'Username', 'Server', 'Paket', 'Protokol', 'URL', 'Remote API', 'Port API', 'Port Winbox', 'Port Web',
                 'Status', 'Perpanjang Otomatis', 'Expired', 'Dibuat',
             ]);
 
@@ -84,6 +85,7 @@ class TunnelController extends Controller
                     $tunnel->username,
                     $tunnel->server,
                     $tunnel->profile,
+                    $tunnel->protocolLabel(),
                     $tunnel->url,
                     $tunnel->api,
                     $tunnel->to_ports_api,
@@ -139,6 +141,7 @@ class TunnelController extends Controller
             'minPrice' => $prices === [] ? Setting::tunnelPrice() : min($prices),
             'packages' => $packages,
             'servers' => config('tunnel.servers', []),
+            'protocols' => TunnelProtocols::all(),
         ]);
     }
 
@@ -162,9 +165,10 @@ class TunnelController extends Controller
 
         $request->validate([
             'username' => ['required', Rule::unique('tunnels', 'username')],
-            'password' => ['required', 'min:6'],
+            'password' => ['nullable', 'required_unless:protocol,wireguard', 'min:6'],
             'server' => ['nullable', 'string'],
             'package' => ['nullable', 'string', Rule::in($packageProfiles)],
+            'protocol' => ['nullable', 'string', Rule::in(TunnelProtocols::keys())],
             'auto_renew' => ['nullable', 'boolean'],
         ]);
 
@@ -172,6 +176,23 @@ class TunnelController extends Controller
             ?? TunnelPackages::default();
         $mainprofile = $package['profile'];
         $price = TunnelPackages::priceForProfile($mainprofile);
+
+        $protocolKey = strtolower((string) ($request->input('protocol') ?: TunnelProtocols::defaultKey()));
+        if (TunnelProtocols::find($protocolKey) === null) {
+            $protocolKey = TunnelProtocols::defaultKey();
+        }
+
+        $wgKeypair = null;
+        if ($protocolKey === 'wireguard') {
+            try {
+                $wgKeypair = TunnelProtocols::generateWireguardKeypair();
+            } catch (Throwable $e) {
+                report($e);
+
+                return redirect()->route('tunnels.create')
+                    ->with('status-error', 'Gagal membuat keypair WireGuard: ' . $e->getMessage());
+            }
+        }
 
         $server = null;
         foreach ((array) config('tunnel.servers', []) as $option) {
@@ -218,7 +239,7 @@ class TunnelController extends Controller
         }
 
         $name = $request->username;
-        $pass = $request->password;
+        $pass = $request->password ?: \Illuminate\Support\Str::random(24);
 
         $tunnel = auth()->user()->tunnels()->create([
             'user_id' => auth()->id(),
@@ -227,6 +248,9 @@ class TunnelController extends Controller
             'ip_server' => $serverIp,
             'server' => $serverHost,
             'profile' => $mainprofile,
+            'protocol' => $protocolKey,
+            'wg_private_key' => $wgKeypair['private'] ?? null,
+            'wg_public_key' => $wgKeypair['public'] ?? null,
             'local_addrss' => $localaddress,
             'ip_tunnel' => $iptunnel,
             'url' => $serverHost,
@@ -256,8 +280,20 @@ class TunnelController extends Controller
         $natPortsCreated = [];
 
         try {
-            $this->routerosService->addTunnel($name, $pass, $localaddress, $iptunnel, $mainprofile);
+            $serverPublicKey = $this->routerosService->addTunnel(
+                $name,
+                $pass,
+                $localaddress,
+                $iptunnel,
+                $mainprofile,
+                $protocolKey,
+                $wgKeypair['public'] ?? null
+            );
             $secretCreated = true;
+
+            if ($protocolKey === 'wireguard' && is_string($serverPublicKey) && $serverPublicKey !== '') {
+                $tunnel->update(['wg_server_public_key' => $serverPublicKey]);
+            }
 
             $this->routerosService->addFirewallNatApi($name, $iptunnel, $portapi);
             $natPortsCreated[] = $portapi;
@@ -269,7 +305,7 @@ class TunnelController extends Controller
             $natPortsCreated[] = $portweb;
         } catch (Throwable $e) {
             try {
-                $this->routerosService->removeTunnelArtifacts($name, $natPortsCreated, $secretCreated);
+                $this->routerosService->removeTunnelArtifacts($name, $natPortsCreated, $secretCreated, $protocolKey);
             } catch (Throwable $cleanupError) {
                 report($cleanupError);
             }
@@ -284,6 +320,7 @@ class TunnelController extends Controller
                 'meta' => [
                     'username' => $name,
                     'profile' => $mainprofile,
+                    'protokol' => TunnelProtocols::label($protocolKey),
                     'alasan' => $e->getMessage(),
                 ],
             ]);
@@ -295,7 +332,7 @@ class TunnelController extends Controller
         ActivityLogger::log('tunnel.created', 'Membuat tunnel baru ' . $tunnel->username . '.', [
             'category' => 'tunnel',
             'subject' => $tunnel,
-            'meta' => ['server' => $tunnel->server, 'paket' => $package['label'], 'biaya' => 'Rp. ' . formatRupiah($price)],
+            'meta' => ['server' => $tunnel->server, 'paket' => $package['label'], 'protokol' => $tunnel->protocolLabel(), 'biaya' => 'Rp. ' . formatRupiah($price)],
         ]);
 
         return redirect()->route('tunnels.index')
@@ -354,20 +391,27 @@ class TunnelController extends Controller
     {
         $this->authorizeTunnel($tunnel);
 
+        $isWireguard = $tunnel->protocolKey() === 'wireguard';
+
         $request->validate([
-            'password' => ['required', 'min:6'],
+            'password' => $isWireguard ? ['nullable', 'string'] : ['required', 'min:6'],
             'web' => ['nullable', 'integer', 'between:1,65535'],
             'api' => ['nullable', 'integer', 'between:1,65535'],
             'winbox' => ['nullable', 'integer', 'between:1,65535'],
         ]);
 
-        $tunnel->update([
-            'password' => $request->password,
+        $updates = [
             'to_ports_web' => $request->input('web', $tunnel->to_ports_web),
             'to_ports_api' => $request->input('api', $tunnel->to_ports_api),
             'to_ports_winbox' => $request->input('winbox', $tunnel->to_ports_winbox),
             'status' => $request->has('status') ? $request->status : $tunnel->status,
-        ]);
+        ];
+
+        if (! $isWireguard && $request->filled('password')) {
+            $updates['password'] = $request->password;
+        }
+
+        $tunnel->update($updates);
 
         if (! $this->routerosService->connect()) {
             ActivityLogger::log('tunnel.updated', 'Memperbarui data tunnel ' . $tunnel->username . ' (sinkronisasi RouterOS gagal).', [
@@ -381,78 +425,60 @@ class TunnelController extends Controller
         }
 
         $username = $tunnel->username;
-        $password = $request->password;
 
-        // API port
-        $rapi = $request->input('api', $tunnel->to_ports_api);
-        $pap = $tunnel->api;
-        $upas = $this->routerosService->client()
-            ->query((new \RouterOS\Query('/ip/firewall/nat/print'))->where('dst-port', $pap))
-            ->read();
-
-        foreach ($upas as $upa) {
-            if (isset($upa['.id'])) {
-                $update = (new \RouterOS\Query('/ip/firewall/nat/set'))
-                    ->equal('.id', $upa['.id'])
-                    ->equal('to-ports', $rapi);
-                $this->routerosService->client()->query($update)->read();
-            }
-        }
-
+        // API port (berlaku untuk semua protokol, termasuk WireGuard).
+        $this->syncNatToPort($tunnel->api, $request->input('api', $tunnel->to_ports_api));
         // Winbox port
-        $pwin = $request->input('winbox', $tunnel->to_ports_winbox);
-        $win = $tunnel->winbox;
-        $wins = $this->routerosService->client()
-            ->query((new \RouterOS\Query('/ip/firewall/nat/print'))->where('dst-port', $win))
-            ->read();
-
-        foreach ($wins as $w) {
-            if (isset($w['.id'])) {
-                $update = (new \RouterOS\Query('/ip/firewall/nat/set'))
-                    ->equal('.id', $w['.id'])
-                    ->equal('to-ports', $pwin);
-                $this->routerosService->client()->query($update)->read();
-            }
-        }
-
+        $this->syncNatToPort($tunnel->winbox, $request->input('winbox', $tunnel->to_ports_winbox));
         // Web port
-        $pweb = $request->input('web', $tunnel->to_ports_web);
-        $web = $tunnel->web;
-        $webs = $this->routerosService->client()
-            ->query((new \RouterOS\Query('/ip/firewall/nat/print'))->where('dst-port', $web))
-            ->read();
+        $this->syncNatToPort($tunnel->web, $request->input('web', $tunnel->to_ports_web));
 
-        foreach ($webs as $w) {
-            if (isset($w['.id'])) {
-                $update = (new \RouterOS\Query('/ip/firewall/nat/set'))
-                    ->equal('.id', $w['.id'])
-                    ->equal('to-ports', $pweb);
-                $this->routerosService->client()->query($update)->read();
-            }
-        }
+        if (! $isWireguard && $request->filled('password')) {
+            $password = $request->password;
 
-        $tunnelUsers = $this->routerosService->client()
-            ->query((new \RouterOS\Query('/ppp/secret/print'))->where('name', $username))
-            ->read();
+            $tunnelUsers = $this->routerosService->client()
+                ->query((new \RouterOS\Query('/ppp/secret/print'))->where('name', $username))
+                ->read();
 
-        foreach ($tunnelUsers as $tu) {
-            if (isset($tu['.id'])) {
-                $update = (new \RouterOS\Query('/ppp/secret/set'))
-                    ->where('name', $username)
-                    ->equal('.id', $tu['.id'])
-                    ->equal('password', $password);
-                $this->routerosService->client()->query($update)->read();
+            foreach ($tunnelUsers as $tu) {
+                if (isset($tu['.id'])) {
+                    $update = (new \RouterOS\Query('/ppp/secret/set'))
+                        ->where('name', $username)
+                        ->equal('.id', $tu['.id'])
+                        ->equal('password', $password);
+                    $this->routerosService->client()->query($update)->read();
+                }
             }
         }
 
         ActivityLogger::log('tunnel.updated', 'Memperbarui data tunnel ' . $tunnel->username . '.', [
             'category' => 'tunnel',
             'subject' => $tunnel,
-            'meta' => ['status' => $tunnel->status],
+            'meta' => ['status' => $tunnel->status, 'protokol' => $tunnel->protocolLabel()],
         ]);
 
         return redirect()->route('tunnels.show', $tunnel)
             ->with('status', 'Data tunnel berhasil diperbarui.');
+    }
+
+    protected function syncNatToPort($dstPort, $toPort): void
+    {
+        if (! $dstPort || ! $toPort) {
+            return;
+        }
+
+        $rules = $this->routerosService->client()
+            ->query((new \RouterOS\Query('/ip/firewall/nat/print'))->where('dst-port', $dstPort))
+            ->read();
+
+        foreach ((array) $rules as $rule) {
+            if (is_array($rule) && isset($rule['.id'])) {
+                $update = (new \RouterOS\Query('/ip/firewall/nat/set'))
+                    ->equal('.id', $rule['.id'])
+                    ->equal('to-ports', $toPort);
+                $this->routerosService->client()->query($update)->read();
+            }
+        }
     }
 
     public function destroy(Tunnel $tunnel)
@@ -464,7 +490,9 @@ class TunnelController extends Controller
         if ($this->routerosService->connect()) {
             $this->routerosService->removeTunnelArtifacts(
                 $username,
-                array_filter([$tunnel->api, $tunnel->winbox, $tunnel->web])
+                array_filter([$tunnel->api, $tunnel->winbox, $tunnel->web]),
+                true,
+                $tunnel->protocolKey()
             );
         }
 
@@ -473,7 +501,7 @@ class TunnelController extends Controller
         ActivityLogger::log('tunnel.deleted', 'Menghapus tunnel ' . $username . '.', [
             'category' => 'tunnel',
             'subject' => $tunnel,
-            'meta' => ['username' => $username],
+            'meta' => ['username' => $username, 'protokol' => $tunnel->protocolLabel()],
         ]);
 
         return redirect()->route('tunnels.index')

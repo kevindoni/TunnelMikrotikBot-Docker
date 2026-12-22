@@ -119,7 +119,7 @@
                         <span class="icon-stack bg-primary-soft text-primary me-3"><i data-feather="plus"></i></span>
                         <div class="min-w-0">
                             <div class="fw-600">Buat Tunnel Baru</div>
-                            <div class="small text-gray-500">Tambah akun L2TP + 3 port akses.</div>
+                            <div class="small text-gray-500">Tambah akun VPN (L2TP/PPTP/SSTP/OpenVPN/WireGuard) + 3 port akses.</div>
                         </div>
                         <i data-feather="chevron-right" class="ms-auto text-gray-300"></i>
                     </a>

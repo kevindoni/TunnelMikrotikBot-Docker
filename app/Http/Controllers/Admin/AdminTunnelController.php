@@ -62,7 +62,7 @@ class AdminTunnelController extends Controller
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
             Csv::put($out, [
-                'No', 'Username', 'Pemilik', 'Email', 'Server', 'Paket', 'URL', 'Remote API', 'Port API', 'Port Winbox',
+                'No', 'Username', 'Pemilik', 'Email', 'Server', 'Paket', 'Protokol', 'URL', 'Remote API', 'Port API', 'Port Winbox',
                 'Port Web', 'Status', 'Perpanjang Otomatis', 'Expired', 'Dibuat',
             ]);
 
@@ -74,6 +74,7 @@ class AdminTunnelController extends Controller
                     $item->user->email ?? '-',
                     $item->server,
                     $item->profile,
+                    $item->protocolLabel(),
                     $item->url,
                     $item->api,
                     $item->to_ports_api,

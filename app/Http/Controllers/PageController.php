@@ -10,6 +10,7 @@ class PageController extends Controller
             'packages' => array_map(fn (array $package) => $package + [
                 'resolved_price' => \App\Support\TunnelPackages::priceForProfile($package['profile']),
             ], \App\Support\TunnelPackages::all()),
+            'protocols' => \App\Support\TunnelProtocols::all(),
         ]);
     }
 

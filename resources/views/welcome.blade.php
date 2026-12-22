@@ -49,7 +49,7 @@
                     <span class="app-hero-badge"><i data-feather="zap"></i> Remote management MikroTik</span>
                     <h1 class="display-5 fw-bold mb-3">Akses MikroTik Anda dari mana saja lewat satu tunnel.</h1>
                     <p class="lead text-white-75 mb-4">
-                        {{ config('app.name') }} membuat tunnel L2TP + NAPT otomatis dan memberi Anda 3 port akses sekaligus:
+                        {{ config('app.name') }} membuat tunnel VPN (L2TP, PPTP, SSTP, OpenVPN, WireGuard) + NAPT otomatis dan memberi Anda 3 port akses sekaligus:
                         API, Winbox, dan WebFig. Kelola, pantau masa aktif, dan salin script konfigurasi dari satu dashboard.
                     </p>
                     <div class="d-flex flex-wrap gap-2">
@@ -108,7 +108,7 @@
                         <div class="card-body">
                             <div class="icon-stack icon-stack-xl bg-success-soft text-success mb-3"><i data-feather="copy"></i></div>
                             <h5>Script Siap Tempel</h5>
-                            <p class="text-muted mb-0 small">Salin script konfigurasi L2TP dan Netwatch sekali klik, lalu tempel
+                            <p class="text-muted mb-0 small">Salin script konfigurasi VPN (L2TP/PPTP/SSTP/OpenVPN/WireGuard) dan Netwatch sekali klik, lalu tempel
                                 di terminal MikroTik Anda.</p>
                         </div>
                     </div>
@@ -180,8 +180,8 @@
                         <div class="card-body text-center p-4">
                             <div class="app-step-number">2</div>
                             <h5>Buat Tunnel</h5>
-                            <p class="text-muted small mb-0">Pilih server dan paket, tentukan username dan password. Sistem membuat akun
-                                L2TP dengan profil PPP paket tersebut beserta 3 aturan NAT.</p>
+                            <p class="text-muted small mb-0">Pilih protokol, server, dan paket, tentukan username dan password. Sistem membuat akun
+                                VPN dengan profil PPP paket tersebut beserta 3 aturan NAT (atau peer WireGuard + queue).</p>
                         </div>
                     </div>
                 </div>
@@ -190,7 +190,7 @@
                         <div class="card-body text-center p-4">
                             <div class="app-step-number">3</div>
                             <h5>Konfigurasi &amp; Remote</h5>
-                            <p class="text-muted small mb-0">Copy script L2TP ke terminal MikroTik, lalu akses API, Winbox,
+                            <p class="text-muted small mb-0">Copy script VPN ke terminal MikroTik, lalu akses API, Winbox,
                                 atau Web melalui alamat dan port tunnel Anda.</p>
                         </div>
                     </div>
@@ -227,7 +227,7 @@
                                     </div>
                                 @endif
                                 <ul class="app-check-list d-inline-block text-start mb-4">
-                                    <li><i data-feather="check-circle"></i> 1 akun L2TP + 3 port akses</li>
+                                    <li><i data-feather="check-circle"></i> 1 akun VPN (L2TP/PPTP/SSTP/OpenVPN/WireGuard) + 3 port akses</li>
                                     <li><i data-feather="check-circle"></i> API, Winbox, dan WebFig</li>
                                     <li><i data-feather="check-circle"></i> Script konfigurasi otomatis</li>
                                     <li><i data-feather="check-circle"></i> Monitoring masa aktif &amp; perpanjang otomatis</li>

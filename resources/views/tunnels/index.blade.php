@@ -102,6 +102,7 @@
                                         <div class="fw-600">{{ $tunnel->username }}</div>
                                         <div class="small text-gray-500">{{ $tunnel->server }}</div>
                                         <span class="badge bg-blue-soft text-blue mt-1" title="Paket / PPP profile">{{ $tunnel->packageLabel() }}</span>
+                                        <span class="badge bg-success-soft text-success mt-1" title="Protokol VPN">{{ $tunnel->protocolLabel() }}</span>
                                         @if ($tunnel->isAutoRenew())
                                             <span class="badge bg-info-soft text-info mt-1" title="Perpanjangan otomatis aktif">
                                                 <i data-feather="refresh-cw" class="me-1"></i>Otomatis

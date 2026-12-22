@@ -154,8 +154,63 @@ TUNNEL_SERVERS="VPS-1|187.77.113.180|187.77.113.180,VPS-1-Domain|tunnel.example.
 
 Catatan: semua tunnel tetap dibuat pada RouterOS yang terhubung lewat `MIKROTIK_*`,
 jadi daftar ini cocok untuk beberapa alamat/alias yang mengarah ke server yang sama
-(misalnya IP dan domain). Nilai `server` yang dipilih dipakai untuk script
-`l2tp-client` (`connect-to`) dan `ip_server` di halaman detail tunnel.
+(misalnya IP dan domain). Nilai `server` yang dipilih dipakai untuk script klien
+VPN (`connect-to` / `endpoint-address`) dan `ip_server` di halaman detail tunnel.
+
+## Protokol VPN
+
+Saat membuat tunnel, pengguna dapat memilih protokol VPN:
+
+| Protokol | Transport | Port server default | Script klien RouterOS |
+| --- | --- | --- | --- |
+| L2TP | UDP | `1701` | `/interface l2tp-client` |
+| PPTP | TCP `1723` + GRE (proto 47) | `1723` | `/interface pptp-client` |
+| SSTP | TCP / TLS | `4443` | `/interface sstp-client` |
+| OpenVPN | UDP | `1194` | `/interface ovpn-client` |
+| WireGuard | UDP | `51820` | `/interface wireguard` + peer + route |
+
+SSTP memakai port `4443` (bukan `443`) karena port `443` dipakai reverse proxy
+Traefik untuk aplikasi. Sertifikat server SSTP/OpenVPN dibuat otomatis di
+RouterOS (`tunnel-ca` dan `tunnel-cert`, self-signed). OpenVPN memakai
+`cipher=aes256-gcm`, `auth=sha256`, `protocol=udp`. WireGuard membuat keypair
+klien (Curve25519, libsodium) di aplikasi, lalu membuat peer di interface
+`wg-tunnel` dengan gateway `10.10.0.1/24`; public key server ditampilkan di
+detail tunnel.
+
+Port protokol dapat diubah lewat environment:
+
+```bash
+TUNNEL_L2TP_PORT=1701
+TUNNEL_PPTP_PORT=1723
+TUNNEL_SSTP_PORT=4443
+TUNNEL_OPENVPN_PORT=1194
+TUNNEL_WIREGUARD_PORT=51820
+TUNNEL_WIREGUARD_INTERFACE=wg-tunnel
+```
+
+Siapkan atau perbarui server semua protokol di RouterOS secara idempoten dengan:
+
+```bash
+php artisan tunnels:sync-protocols
+```
+
+Perintah ini memastikan sertifikat `tunnel-ca`/`tunnel-cert`, server PPTP, server
+SSTP (port `4443`, sertifikat `tunnel-cert`), server OpenVPN (`ovpn-tunnel`,
+UDP `1194`, `aes256-gcm`/`sha256`), dan interface WireGuard `wg-tunnel`
+(port `51820`, alamat `10.10.0.1/24`) sudah aktif. Tunnel L2TP yang sudah ada
+tetap berjalan.
+
+Agar klien VPN dapat terhubung dari internet, host VPS harus meneruskan port
+berikut ke container `mikrotik-chr` (contoh skrip: `ops/chr-port-forward.sh`):
+
+- TCP `1111:2222,3333:4444,5555:6666` (port akses API/Winbox/Web hasil generate)
+- TCP `1723` (PPTP) dan TCP `4443` (SSTP)
+- UDP `1701` (L2TP), `1194` (OpenVPN), `51820` (WireGuard)
+- IP protocol `47` (GRE untuk PPTP)
+
+Container CHR sudah meneruskan semua trafik masuk ke guest RouterOS, sehingga
+cukup aturan DNAT/forward di host VPS. Untuk PPTP, pastikan modul
+`nf_conntrack_pptp` dan `nf_nat_pptp` dimuat di host.
 
 ## Paket / PPP profile
 
@@ -286,6 +341,9 @@ docker compose --env-file .env.docker exec app php artisan tunnels:process-expir
 
 # Sinkronkan paket ke PPP profile RouterOS (setelah mengubah TUNNEL_PACKAGES)
 docker compose --env-file .env.docker exec app php artisan tunnels:sync-profiles
+
+# Siapkan server L2TP/PPTP/SSTP/OpenVPN/WireGuard dan sertifikat di RouterOS
+docker compose --env-file .env.docker exec app php artisan tunnels:sync-protocols
 
 # Hentikan container tanpa menghapus data database
 docker compose --env-file .env.docker down

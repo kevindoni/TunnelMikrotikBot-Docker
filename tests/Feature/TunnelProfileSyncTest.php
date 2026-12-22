@@ -113,7 +113,7 @@ class TunnelProfileSyncTest extends TestCase
             ->andThrow(new RuntimeException('PPP profile "premium" belum tersedia di RouterOS.'));
         $mock->shouldReceive('removeTunnelArtifacts')
             ->once()
-            ->with('tunnel-gagal-profile', [], false);
+            ->with('tunnel-gagal-profile', [], false, 'l2tp');
         $this->app->instance(RouterosService::class, $mock);
 
         $this->actingAs($member)->post('/tunnels/create', [
@@ -142,7 +142,7 @@ class TunnelProfileSyncTest extends TestCase
             ->andThrow(new RuntimeException('RouterOS: NAT API gagal'));
         $mock->shouldReceive('removeTunnelArtifacts')
             ->once()
-            ->with('tunnel-gagal-nat', [], true);
+            ->with('tunnel-gagal-nat', [], true, 'l2tp');
         $this->app->instance(RouterosService::class, $mock);
 
         $this->actingAs($member)->post('/tunnels/create', [

@@ -15,13 +15,18 @@ class Tunnel extends Model
     }
 
     protected $fillable = [
-        'user_id', 'username', 'password', 'ip_server', 'server', 'profile', 'local_addrss', 'ip_tunnel', 'url', 'web', 'api', 'winbox', 'expired', 'status', 'auto_renew', 'to_ports_api',
+        'user_id', 'username', 'password', 'ip_server', 'server', 'profile', 'protocol', 'wg_private_key', 'wg_public_key', 'wg_server_public_key', 'local_addrss', 'ip_tunnel', 'url', 'web', 'api', 'winbox', 'expired', 'status', 'auto_renew', 'to_ports_api',
         'to_ports_winbox',
         'to_ports_web',
     ];
 
     protected $attributes = [
         'profile' => 'default',
+        'protocol' => 'l2tp',
+    ];
+
+    protected $hidden = [
+        'wg_private_key',
     ];
 
     protected $casts = [
@@ -32,6 +37,31 @@ class Tunnel extends Model
     public function packageLabel(): string
     {
         return \App\Support\TunnelPackages::label($this->profile);
+    }
+
+    public function protocolKey(): string
+    {
+        $key = strtolower((string) ($this->protocol ?: 'l2tp'));
+
+        return \App\Support\TunnelProtocols::find($key) !== null ? $key : 'l2tp';
+    }
+
+    public function protocolLabel(): string
+    {
+        return \App\Support\TunnelProtocols::label($this->protocolKey());
+    }
+
+    /**
+     * Script konfigurasi klien sesuai protokol tunnel (L2TP/PPTP/SSTP/OpenVPN/WireGuard).
+     */
+    public function clientScript(): string
+    {
+        return \App\Support\TunnelProtocols::clientScript($this);
+    }
+
+    public function l2tpScript(): string
+    {
+        return $this->clientScript();
     }
 
     public function user()
@@ -124,14 +154,6 @@ class Tunnel extends Model
     public function isAutoRenew(): bool
     {
         return (bool) $this->auto_renew;
-    }
-
-    /**
-     * Script konfigurasi L2TP siap tempel untuk terminal MikroTik.
-     */
-    public function l2tpScript(): string
-    {
-        return ':if ([:len [/ppp profile find name="' . $this->server . '"]]=0) do={/ppp profile add name="' . $this->server . '" comment="' . $this->server . '"};/interface l2tp-client add user="' . $this->username . '" password="' . $this->password . '" connect-to="' . $this->server . '" profile=' . $this->server . ' name="l2tp-' . $this->server . '-' . $this->username . '" keepalive-timeout=10 use-peer-dns=no disabled=no comment="' . $this->server . '-' . $this->username . ' L2TP";';
     }
 
     public function netwatchScript(): string

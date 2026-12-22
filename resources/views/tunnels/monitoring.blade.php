@@ -95,7 +95,7 @@
                                             @endif
                                         </div>
                                     </td>
-                                    <td class="small text-gray-600">{{ $item->server }} · {{ $item->packageLabel() }}</td>
+                                    <td class="small text-gray-600">{{ $item->server }} - {{ $item->packageLabel() }} - {{ $item->protocolLabel() }}</td>
                                     <td>
                                         <span class="badge rounded-pill {{ $item->statusBadgeClass() }}">{{ $item->statusLabel() }}</span>
                                     </td>

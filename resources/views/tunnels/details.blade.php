@@ -1,7 +1,7 @@
 <x-app-layout :title="'Detail Tunnel ' . $tunnel->username" icon="server">
     <x-slot name="header">
         <x-page-header :title="'Detail Tunnel ' . $tunnel->username" icon="server"
-            :subtitle="$tunnel->server . ' · ' . $tunnel->ip_server"
+            :subtitle="$tunnel->protocolLabel() . ' - ' . $tunnel->server . ' - ' . $tunnel->ip_server"
             :breadcrumbs="[['label' => 'Dashboard', 'url' => route('dashboard')], ['label' => 'Daftar Tunnel', 'url' => route('tunnels.index')], ['label' => $tunnel->username, 'url' => null]]">
             <x-slot name="actions">
                 <a class="btn btn-light text-primary" href="{{ route('tunnels.index') }}">
@@ -101,7 +101,7 @@
                         <li class="nav-item">
                             <a class="nav-link active" id="configurasi-tab" href="#configurasi" data-bs-toggle="tab"
                                 role="tab" aria-controls="configurasi" aria-selected="true">
-                                <i data-feather="code" class="me-1"></i> Script L2TP
+                                <i data-feather="code" class="me-1"></i> Script {{ $tunnel->protocolLabel() }}
                             </a>
                         </li>
                         <li class="nav-item">
@@ -122,14 +122,31 @@
                     <div class="tab-content" id="cardTabContent">
                         <div class="tab-pane fade show active" id="configurasi" role="tabpanel" aria-labelledby="configurasi-tab">
                             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                                <h5 class="card-title mb-0">Script Konfigurasi L2TP</h5>
-                                <button class="btn btn-sm btn-primary" type="button" data-copy-target="#l2tpScript"
+                                <h5 class="card-title mb-0">Script Konfigurasi {{ $tunnel->protocolLabel() }}</h5>
+                                <button class="btn btn-sm btn-primary" type="button" data-copy-target="#vpnScript"
                                     data-copy-label="Copy Script">
                                     <i data-feather="copy"></i> Copy Script
                                 </button>
                             </div>
                             <p class="text-muted small">Copy script di bawah ini lalu paste di terminal MikroTik Anda.</p>
-                            <pre class="app-code"><code id="l2tpScript">{{ $tunnel->l2tpScript() }}</code></pre>
+                            @if ($tunnel->protocolKey() === 'wireguard')
+                                <div class="alert alert-light border small" role="note">
+                                    <i data-feather="key" class="me-1 text-primary"></i>
+                                    Script ini membuat interface WireGuard dan peer ke server {{ $tunnel->server }}:{{ \App\Support\TunnelProtocols::port('wireguard') }}.
+                                    Keypair sudah dibuat otomatis; jangan bagikan private key Anda.
+                                </div>
+                            @elseif ($tunnel->protocolKey() === 'sstp')
+                                <div class="alert alert-light border small" role="note">
+                                    <i data-feather="shield" class="me-1 text-primary"></i>
+                                    Server SSTP menggunakan port {{ \App\Support\TunnelProtocols::port('sstp') }} (TCP/TLS) dan sertifikat server self-signed, sehingga script memakai <code>verify-server-certificate=no</code>.
+                                </div>
+                            @elseif ($tunnel->protocolKey() === 'openvpn')
+                                <div class="alert alert-light border small" role="note">
+                                    <i data-feather="shield" class="me-1 text-primary"></i>
+                                    Server OpenVPN menggunakan UDP port {{ \App\Support\TunnelProtocols::port('openvpn') }}, cipher <code>aes256-gcm</code>, auth <code>sha256</code>.
+                                </div>
+                            @endif
+                            <pre class="app-code"><code id="vpnScript">{{ $tunnel->clientScript() }}</code></pre>
                         </div>
                         <div class="tab-pane fade" id="netwatch" role="tabpanel" aria-labelledby="netwatch-tab">
                             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
@@ -168,7 +185,7 @@
                             </div>
                             <div class="alert alert-light border small mt-4 mb-0" role="note">
                                 <i data-feather="info" class="me-1 text-primary"></i>
-                                Menghapus tunnel akan menghapus akun PPP, NAT, dan port akses terkait di RouterOS.
+                                Menghapus tunnel akan menghapus akun PPP/peer WireGuard, NAT, dan port akses terkait di RouterOS.
                             </div>
                         </div>
                     </div>
@@ -190,6 +207,39 @@
                             <th style="width:24%;">Domain Server</th>
                             <td><span class="badge bg-purple-soft text-purple">{{ $tunnel->server }}</span></td>
                         </tr>
+                        <tr>
+                            <th style="width:24%;">Protokol VPN</th>
+                            <td>
+                                <span class="badge bg-success-soft text-success">{{ $tunnel->protocolLabel() }}</span>
+                                <span class="small text-gray-500 ms-1">{{ \App\Support\TunnelProtocols::transport($tunnel->protocolKey()) }} :{{ \App\Support\TunnelProtocols::port($tunnel->protocolKey()) }}</span>
+                            </td>
+                        </tr>
+                        @if ($tunnel->protocolKey() === 'wireguard')
+                            <tr>
+                                <th>Public Key Klien</th>
+                                <td>
+                                    <code class="small">{{ $tunnel->wg_public_key ?: '-' }}</code>
+                                    @if ($tunnel->wg_public_key)
+                                        <button class="app-copy-pill" type="button" title="Copy public key"
+                                            data-copy-value="{{ $tunnel->wg_public_key }}">
+                                            <i data-feather="copy"></i> Copy
+                                        </button>
+                                    @endif
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>Public Key Server</th>
+                                <td>
+                                    <code class="small">{{ $tunnel->wg_server_public_key ?: '-' }}</code>
+                                    @if ($tunnel->wg_server_public_key)
+                                        <button class="app-copy-pill" type="button" title="Copy public key"
+                                            data-copy-value="{{ $tunnel->wg_server_public_key }}">
+                                            <i data-feather="copy"></i> Copy
+                                        </button>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endif
                         <tr>
                             <th>Paket / Profile</th>
                             <td>
@@ -214,6 +264,9 @@
                         <tr>
                             <th>Password</th>
                             <td>
+                                @if ($tunnel->protocolKey() === 'wireguard')
+                                    <span class="badge bg-light text-gray-600">Tidak dipakai (WireGuard memakai keypair)</span>
+                                @else
                                 <div class="input-group input-group-sm" style="max-width:24rem;">
                                     <input id="tunnelPassword" class="form-control font-monospace" type="password"
                                         value="{{ $tunnel->password }}" readonly autocomplete="off" />
@@ -226,6 +279,7 @@
                                         <i data-feather="copy"></i>
                                     </button>
                                 </div>
+                                @endif
                             </td>
                         </tr>
                         <tr>

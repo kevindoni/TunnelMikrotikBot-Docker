@@ -65,7 +65,63 @@ $parsePackages = function (?string $raw): array {
     return $packages;
 };
 
+$labels = [
+    'l2tp' => 'L2TP',
+    'pptp' => 'PPTP',
+    'sstp' => 'SSTP',
+    'openvpn' => 'OpenVPN',
+    'wireguard' => 'WireGuard',
+];
+
+$defaultPorts = [
+    'l2tp' => 1701,
+    'pptp' => 1723,
+    'sstp' => 4443,
+    'openvpn' => 1194,
+    'wireguard' => 51820,
+];
+
+$transports = [
+    'l2tp' => 'UDP',
+    'pptp' => 'TCP + GRE',
+    'sstp' => 'TCP / TLS',
+    'openvpn' => 'UDP',
+    'wireguard' => 'UDP',
+];
+
+$protocols = [];
+
+foreach ($labels as $key => $label) {
+    $port = (int) env('TUNNEL_' . strtoupper($key) . '_PORT', $defaultPorts[$key]);
+
+    if ($port < 1 || $port > 65535) {
+        $port = $defaultPorts[$key];
+    }
+
+    $protocols[] = [
+        'key' => $key,
+        'label' => $label,
+        'port' => $port,
+        'transport' => $transports[$key],
+    ];
+}
+
 return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Protokol tunnel
+    |--------------------------------------------------------------------------
+    |
+    | Daftar protokol VPN yang didukung. Port bisa diubah lewat env
+    | TUNNEL_L2TP_PORT, TUNNEL_PPTP_PORT, TUNNEL_SSTP_PORT,
+    | TUNNEL_OPENVPN_PORT, TUNNEL_WIREGUARD_PORT.
+    |
+    */
+
+    'protocols' => $protocols,
+
+    'wireguard_interface' => (string) env('TUNNEL_WIREGUARD_INTERFACE', 'wg-tunnel'),
 
     /*
     |--------------------------------------------------------------------------
