@@ -75,7 +75,7 @@ services:
       MIKROTIK_USER: ${MIKROTIK_USER:-}
       MIKROTIK_PASS: ${MIKROTIK_PASS:-}
       MIKROTIK_PORT: ${MIKROTIK_PORT:-8728}
-    command: ["tunnel-migrate"]
+    command: ["php", "artisan", "migrate", "--force", "-vvv"]
     depends_on:
       db:
         condition: service_healthy

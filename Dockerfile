@@ -68,8 +68,7 @@ RUN mkdir -p \
     && chown -R www-data:www-data storage bootstrap/cache public
 
 COPY docker/entrypoint.sh /usr/local/bin/tunnel-entrypoint
-COPY docker/migrate.sh /usr/local/bin/tunnel-migrate
-RUN chmod +x /usr/local/bin/tunnel-entrypoint /usr/local/bin/tunnel-migrate
+RUN chmod +x /usr/local/bin/tunnel-entrypoint
 
 ENTRYPOINT ["tunnel-entrypoint"]
 CMD ["php-fpm", "-F"]
