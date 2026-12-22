@@ -10,7 +10,20 @@ export DB_DATABASE="${DB_DATABASE:-${MYSQL_DATABASE:-tunnelmikrotikbot}}"
 export DB_USERNAME="${DB_USERNAME:-${MYSQL_USER:-tunnel}}"
 export DB_PASSWORD="${DB_PASSWORD:-${MYSQL_PASSWORD:-change-me}}"
 
+key_file=/var/www/html/storage/app/.docker-app-key
+if [ -z "${APP_KEY:-}" ]; then
+    mkdir -p "$(dirname "$key_file")"
+
+    if [ -s "$key_file" ]; then
+        export APP_KEY="$(cat "$key_file")"
+    else
+        export APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+        printf '%s' "$APP_KEY" > "$key_file"
+    fi
+fi
+
 mkdir -p \
+    /var/www/html/storage/app \
     /var/www/html/storage/framework/cache/data \
     /var/www/html/storage/framework/sessions \
     /var/www/html/storage/framework/views \

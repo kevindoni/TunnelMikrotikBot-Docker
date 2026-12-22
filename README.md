@@ -135,9 +135,8 @@ php artisan tunnels:process-expiry
 ## Menjalankan dengan Docker
 
 Docker Compose menyediakan PHP-FPM, Nginx, MySQL, worker queue, scheduler Laravel,
-dan Mailpit untuk email development. Docker belum terpasang di mesin development
-Windows ini, sehingga image perlu dibuild dan diuji pada mesin yang memiliki Docker
-Engine atau Docker Desktop.
+dan Mailpit untuk email development. Compose dapat dijalankan langsung dari hasil
+clone repository; file `.env.docker` lokal bersifat opsional.
 
 ### Persiapan
 
@@ -145,8 +144,17 @@ Engine atau Docker Desktop.
 cp .env.docker.example .env.docker
 ```
 
-Edit `.env.docker`, terutama `APP_KEY`, password database, kredensial Tripay, dan
-kredensial RouterOS. Generate application key dengan perintah berikut:
+Jika menggunakan server sendiri, isi `.env.docker` dan ekspor variabelnya sebelum
+menjalankan Compose. Deployment Manager yang menyediakan form environment dapat
+mengisi `APP_KEY`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`, dan
+`MYSQL_ROOT_PASSWORD` secara langsung.
+
+Jika `APP_KEY` tidak diberikan, container migration membuat key acak satu kali dan
+menyimpannya pada named volume `app_storage`, sehingga app, queue, dan scheduler
+memakai key yang sama. Untuk production, isi `APP_KEY` sendiri dengan key Laravel.
+
+Edit kredensial database, Tripay, dan RouterOS sebelum deployment. Generate
+application key dengan perintah berikut bila diperlukan:
 
 ```bash
 docker compose --env-file .env.docker build
