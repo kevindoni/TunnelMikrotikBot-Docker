@@ -16,6 +16,9 @@ class SettingController extends Controller
             'defaultPrice' => Setting::DEFAULT_TUNNEL_PRICE,
             'minPrice' => Setting::MIN_TUNNEL_PRICE,
             'maxPrice' => Setting::MAX_TUNNEL_PRICE,
+            'packages' => array_map(fn (array $package) => $package + [
+                'resolved_price' => \App\Support\TunnelPackages::priceForProfile($package['profile']),
+            ], \App\Support\TunnelPackages::all()),
         ]);
     }
 

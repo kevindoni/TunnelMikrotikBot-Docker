@@ -13,13 +13,37 @@
                 </div>
                 <div class="card-body">
                     <ol class="mb-0 small">
-                        <li class="mb-2">Pastikan saldo akun Anda mencukupi (biaya Rp. {{ formatRupiah(\App\Models\Setting::tunnelPrice()) }} per tunnel). Topup melalui menu
+                        <li class="mb-2">Pastikan saldo akun Anda mencukupi (biaya paket mulai Rp. {{ formatRupiah(\App\Support\TunnelPackages::minPrice()) }} per tunnel). Topup melalui menu
                             <a href="{{ route('topup.create') }}">Topup Saldo</a>.
                         </li>
-                        <li class="mb-2">Buka menu <a href="{{ route('tunnels.create') }}">Buat Tunnel</a>, pilih server, lalu isi username dan password.</li>
+                        <li class="mb-2">Buka menu <a href="{{ route('tunnels.create') }}">Buat Tunnel</a>, pilih server dan paket, lalu isi username dan password.</li>
                         <li class="mb-0">Setelah dibuat, Anda mendapat 3 port akses: <strong>API, Winbox, dan Web</strong> yang
                             diarahkan ke IP tunnel Anda.</li>
                     </ol>
+                    @if (! empty($packages))
+                        <div class="table-responsive mt-3">
+                            <table class="table table-sm app-table align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Paket</th>
+                                        <th>Profil PPP</th>
+                                        <th>Harga / bulan</th>
+                                        <th>Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($packages as $package)
+                                        <tr>
+                                            <td>{{ $package['label'] }}</td>
+                                            <td><code>{{ $package['profile'] }}</code></td>
+                                            <td>Rp. {{ formatRupiah($package['resolved_price']) }}</td>
+                                            <td class="small text-gray-600">{{ trim($package['description'] . ($package['rate_limit'] !== '' ? ' (' . $package['rate_limit'] . ')' : '')) ?: '-' }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
                 </div>
             </div>
 
@@ -45,8 +69,8 @@
                             melihat sisa masa aktif seluruh tunnel.</li>
                         <li class="mb-2">Notifikasi lonceng di navbar menampilkan tunnel yang akan berakhir dalam 7 hari.</li>
                         <li class="mb-2">Tunnel memiliki masa aktif satu bulan sejak dibuat. Perpanjang lewat tombol
-                            <strong>Perpanjang</strong> di halaman detail atau monitoring tunnel; saldo dipotong
-                            Rp. {{ formatRupiah(\App\Models\Setting::tunnelPrice()) }} per bulan.</li>
+                            <strong>Perpanjang</strong> di halaman detail atau monitoring tunnel; saldo dipotong sesuai
+                            harga paket tunnel tersebut per bulan.</li>
                         <li class="mb-0">Aktifkan <strong>Perpanjang Otomatis</strong> agar tunnel diperpanjang otomatis
                             1 bulan saat masa aktif tersisa 1 hari bila saldo mencukupi. Tunnel yang tidak diperpanjang
                             akan dinonaktifkan otomatis setelah masa aktif berakhir.</li>

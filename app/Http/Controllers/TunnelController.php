@@ -8,9 +8,11 @@ use App\Services\ActivityLogger;
 use App\Services\RouterosService;
 use App\Services\TunnelRenewalService;
 use App\Support\Csv;
+use App\Support\TunnelPackages;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class TunnelController extends Controller
 {
@@ -72,7 +74,7 @@ class TunnelController extends Controller
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
             Csv::put($out, [
-                'No', 'Username', 'Server', 'URL', 'Remote API', 'Port API', 'Port Winbox', 'Port Web',
+                'No', 'Username', 'Server', 'Paket', 'URL', 'Remote API', 'Port API', 'Port Winbox', 'Port Web',
                 'Status', 'Perpanjang Otomatis', 'Expired', 'Dibuat',
             ]);
 
@@ -81,6 +83,7 @@ class TunnelController extends Controller
                     $index + 1,
                     $tunnel->username,
                     $tunnel->server,
+                    $tunnel->profile,
                     $tunnel->url,
                     $tunnel->api,
                     $tunnel->to_ports_api,
@@ -124,18 +127,23 @@ class TunnelController extends Controller
     public function create()
     {
         $saldo = $this->currentSaldo();
+        $packages = TunnelPackages::all();
+        $prices = array_map(
+            fn ($package) => TunnelPackages::priceForProfile($package['profile'] ?? null),
+            $packages
+        );
 
         return view('tunnels.create', [
             'saldo' => $saldo,
             'tunnelPrice' => Setting::tunnelPrice(),
+            'minPrice' => $prices === [] ? Setting::tunnelPrice() : min($prices),
+            'packages' => $packages,
             'servers' => config('tunnel.servers', []),
         ]);
     }
 
     public function store(Request $request)
     {
-        $price = Setting::tunnelPrice();
-
         $portapi = generatePort();
         $portwinbox = generatePort();
         $portweb = generatePort();
@@ -150,12 +158,20 @@ class TunnelController extends Controller
             ]);
         }
 
+        $packageProfiles = array_map(fn ($package) => $package['profile'] ?? '', TunnelPackages::all());
+
         $request->validate([
             'username' => ['required', Rule::unique('tunnels', 'username')],
             'password' => ['required', 'min:6'],
             'server' => ['nullable', 'string'],
+            'package' => ['nullable', 'string', Rule::in($packageProfiles)],
             'auto_renew' => ['nullable', 'boolean'],
         ]);
+
+        $package = TunnelPackages::find($request->input('package'))
+            ?? TunnelPackages::default();
+        $mainprofile = $package['profile'];
+        $price = TunnelPackages::priceForProfile($mainprofile);
 
         $server = null;
         foreach ((array) config('tunnel.servers', []) as $option) {
@@ -210,6 +226,7 @@ class TunnelController extends Controller
             'password' => $pass,
             'ip_server' => $serverIp,
             'server' => $serverHost,
+            'profile' => $mainprofile,
             'local_addrss' => $localaddress,
             'ip_tunnel' => $iptunnel,
             'url' => $serverHost,
@@ -224,7 +241,7 @@ class TunnelController extends Controller
             'expired' => now()->addMonthNoOverflow(),
         ]);
 
-        auth()->user()->invoices()->create([
+        $invoice = auth()->user()->invoices()->create([
             'total_amount' => -$price,
             'amount' => $price,
             'reference' => 'T' . time(),
@@ -235,17 +252,50 @@ class TunnelController extends Controller
             'paid_at' => now(),
         ]);
 
-        $mainprofile = 'default';
+        $secretCreated = false;
+        $natPortsCreated = [];
 
-        $this->routerosService->addTunnel($name, $pass, $localaddress, $iptunnel, $mainprofile);
-        $this->routerosService->addFirewallNatApi($name, $iptunnel, $portapi);
-        $this->routerosService->addFirewallNatWinbox($name, $iptunnel, $portwinbox);
-        $this->routerosService->addFirewallNatWeb($name, $iptunnel, $portweb);
+        try {
+            $this->routerosService->addTunnel($name, $pass, $localaddress, $iptunnel, $mainprofile);
+            $secretCreated = true;
+
+            $this->routerosService->addFirewallNatApi($name, $iptunnel, $portapi);
+            $natPortsCreated[] = $portapi;
+
+            $this->routerosService->addFirewallNatWinbox($name, $iptunnel, $portwinbox);
+            $natPortsCreated[] = $portwinbox;
+
+            $this->routerosService->addFirewallNatWeb($name, $iptunnel, $portweb);
+            $natPortsCreated[] = $portweb;
+        } catch (Throwable $e) {
+            try {
+                $this->routerosService->removeTunnelArtifacts($name, $natPortsCreated, $secretCreated);
+            } catch (Throwable $cleanupError) {
+                report($cleanupError);
+            }
+
+            $tunnel->delete();
+            $invoice->delete();
+
+            report($e);
+
+            ActivityLogger::log('tunnel.create_failed', 'Percobaan membuat tunnel gagal saat sinkronisasi RouterOS.', [
+                'category' => 'tunnel',
+                'meta' => [
+                    'username' => $name,
+                    'profile' => $mainprofile,
+                    'alasan' => $e->getMessage(),
+                ],
+            ]);
+
+            return redirect()->route('tunnels.create')
+                ->with('status-error', 'Gagal membuat tunnel di RouterOS: ' . $e->getMessage() . ' Saldo tidak dipotong.');
+        }
 
         ActivityLogger::log('tunnel.created', 'Membuat tunnel baru ' . $tunnel->username . '.', [
             'category' => 'tunnel',
             'subject' => $tunnel,
-            'meta' => ['server' => $tunnel->server, 'biaya' => 'Rp. ' . formatRupiah($price)],
+            'meta' => ['server' => $tunnel->server, 'paket' => $package['label'], 'biaya' => 'Rp. ' . formatRupiah($price)],
         ]);
 
         return redirect()->route('tunnels.index')
@@ -296,7 +346,7 @@ class TunnelController extends Controller
 
         return view('tunnels.details', [
             'tunnel' => $tunnel,
-            'tunnelPrice' => Setting::tunnelPrice(),
+            'tunnelPrice' => TunnelPackages::priceForProfile($tunnel->profile),
         ]);
     }
 
@@ -412,27 +462,10 @@ class TunnelController extends Controller
         $username = $tunnel->username;
 
         if ($this->routerosService->connect()) {
-            $client = $this->routerosService->client();
-
-            foreach ([$tunnel->api, $tunnel->winbox, $tunnel->web] as $port) {
-                $rows = $client->query((new \RouterOS\Query('/ip/firewall/nat/print'))->where('dst-port', $port))->read();
-
-                foreach ($rows as $row) {
-                    if (isset($row['.id'])) {
-                        $client->query((new \RouterOS\Query('/ip/firewall/nat/remove'))->equal('.id', $row['.id']))->read();
-                    }
-                }
-            }
-
-            $tunnelUsers = $client->query((new \RouterOS\Query('/ppp/secret/print'))->where('name', $username))->read();
-
-            foreach ($tunnelUsers as $tu) {
-                if (isset($tu['.id'])) {
-                    $client->query((new \RouterOS\Query('/ppp/secret/remove'))
-                        ->where('name', $username)
-                        ->equal('.id', $tu['.id']))->read();
-                }
-            }
+            $this->routerosService->removeTunnelArtifacts(
+                $username,
+                array_filter([$tunnel->api, $tunnel->winbox, $tunnel->web])
+            );
         }
 
         $tunnel->delete();

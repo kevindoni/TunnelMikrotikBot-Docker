@@ -15,15 +15,24 @@ class Tunnel extends Model
     }
 
     protected $fillable = [
-        'user_id', 'username', 'password', 'ip_server', 'server', 'local_addrss', 'ip_tunnel', 'url', 'web', 'api', 'winbox', 'expired', 'status', 'auto_renew', 'to_ports_api',
+        'user_id', 'username', 'password', 'ip_server', 'server', 'profile', 'local_addrss', 'ip_tunnel', 'url', 'web', 'api', 'winbox', 'expired', 'status', 'auto_renew', 'to_ports_api',
         'to_ports_winbox',
         'to_ports_web',
+    ];
+
+    protected $attributes = [
+        'profile' => 'default',
     ];
 
     protected $casts = [
         'expired' => 'datetime',
         'auto_renew' => 'boolean',
     ];
+
+    public function packageLabel(): string
+    {
+        return \App\Support\TunnelPackages::label($this->profile);
+    }
 
     public function user()
     {

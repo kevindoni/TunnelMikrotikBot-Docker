@@ -17,6 +17,11 @@ class TunnelRenewalService
         return Setting::tunnelPrice();
     }
 
+    public function priceFor(Tunnel $tunnel): int
+    {
+        return \App\Support\TunnelPackages::priceForProfile($tunnel->profile);
+    }
+
     public function saldo(Tunnel $tunnel): float
     {
         $debit = (float) $tunnel->user->invoices()->where('total_amount', '>=', 0)->sum('total_amount');
@@ -45,7 +50,7 @@ class TunnelRenewalService
      */
     public function renew(Tunnel $tunnel, string $trigger = 'manual'): array
     {
-        $price = $this->price();
+        $price = $this->priceFor($tunnel);
 
         $result = DB::transaction(function () use ($tunnel, $price) {
             // Kunci baris tunnel agar dua permintaan perpanjangan bersamaan tidak memotong saldo dua kali.

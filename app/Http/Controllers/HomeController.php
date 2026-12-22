@@ -14,6 +14,9 @@ class HomeController extends Controller
 
         return view('welcome', [
             'tunnelPrice' => \App\Models\Setting::tunnelPrice(),
+            'packages' => array_map(fn (array $package) => $package + [
+                'resolved_price' => \App\Support\TunnelPackages::priceForProfile($package['profile']),
+            ], \App\Support\TunnelPackages::all()),
         ]);
     }
 }

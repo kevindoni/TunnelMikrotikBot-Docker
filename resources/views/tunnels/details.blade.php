@@ -45,6 +45,11 @@
                         </div>
                         <div class="small text-gray-500 mt-1">
                             <i data-feather="tag" class="me-1"></i>
+                            Paket: <strong>{{ $tunnel->packageLabel() }}</strong>
+                            <span class="text-gray-400">({{ $tunnel->profile }})</span>
+                        </div>
+                        <div class="small text-gray-500 mt-1">
+                            <i data-feather="tag" class="me-1"></i>
                             Biaya perpanjangan: <strong>Rp. {{ formatRupiah($tunnelPrice) }}</strong> / bulan
                         </div>
                         <div class="mt-3 d-flex flex-wrap justify-content-center gap-2">
@@ -184,6 +189,13 @@
                         <tr>
                             <th style="width:24%;">Domain Server</th>
                             <td><span class="badge bg-purple-soft text-purple">{{ $tunnel->server }}</span></td>
+                        </tr>
+                        <tr>
+                            <th>Paket / Profile</th>
+                            <td>
+                                <span class="badge bg-blue-soft text-blue">{{ $tunnel->packageLabel() }}</span>
+                                <span class="badge bg-light text-gray-600">{{ $tunnel->profile }}</span>
+                            </td>
                         </tr>
                         <tr>
                             <th>IP Server</th>

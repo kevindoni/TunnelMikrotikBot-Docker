@@ -1,7 +1,7 @@
 <x-app-layout title="Buat Tunnel Baru" icon="plus-circle">
     <x-slot name="header">
         <x-page-header title="Buat Tunnel Baru" icon="plus-circle"
-            :subtitle="auth()->user()->name . ' · Biaya Rp. ' . formatRupiah($tunnelPrice) . ' per tunnel'"
+            :subtitle="auth()->user()->name . ' · Pilih paket sesuai kebutuhan, mulai Rp. ' . formatRupiah($minPrice ?? $tunnelPrice) . ' per tunnel'"
             :breadcrumbs="[['label' => 'Dashboard', 'url' => route('dashboard')], ['label' => 'Daftar Tunnel', 'url' => route('tunnels.index')], ['label' => 'Buat Tunnel', 'url' => null]]">
             <x-slot name="actions">
                 <a class="btn btn-light text-primary" href="{{ route('tunnels.index') }}">
@@ -29,6 +29,22 @@
                             @error('server')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
+                        </div>
+                        <div class="mb-3">
+                            <label class="small mb-1" for="package">Paket</label>
+                            <select class="form-select @error('package') is-invalid @enderror" name="package" id="package" required>
+                                @foreach ($packages as $package)
+                                    @php($packagePrice = \App\Support\TunnelPackages::priceForProfile($package['profile']))
+                                    <option value="{{ $package['profile'] }}" data-price="{{ $packagePrice }}"
+                                        {{ old('package', $package['profile']) === $package['profile'] ? 'selected' : '' }}>
+                                        {{ $package['label'] }} - Rp. {{ formatRupiah($packagePrice) }}/bulan{{ $package['description'] !== '' ? ' (' . $package['description'] . ')' : '' }}{{ $package['rate_limit'] !== '' ? ' - ' . $package['rate_limit'] : '' }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            @error('package')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                            <div class="form-text">Paket menentukan profil PPP dan kecepatan tunnel Anda di RouterOS.</div>
                         </div>
                         <div class="mb-3">
                             <label class="small mb-1" for="username">Username</label>
@@ -67,14 +83,14 @@
                         </div>
                         <div class="form-text mb-3">
                             Bila aktif, tunnel diperpanjang otomatis 1 bulan saat masa aktif tersisa 1 hari
-                            (saldo dipotong Rp. {{ formatRupiah($tunnelPrice) }} jika saldo mencukupi).
+                            (saldo dipotong sesuai harga paket yang dipilih jika saldo mencukupi).
                         </div>
                         <div class="mb-4">
                             <label class="small mb-1" for="cost">Biaya</label>
-                            <input id="cost" disabled class="form-control" value="Rp. {{ formatRupiah($tunnelPrice) }}" />
+                            <input id="cost" disabled class="form-control" value="Rp. {{ formatRupiah($minPrice ?? $tunnelPrice) }}" />
                             <div class="form-text">
                                 Saldo saat ini: <strong>Rp. {{ formatRupiah($saldo) }}</strong>.
-                                Saldo akan dipotong Rp. {{ formatRupiah($tunnelPrice) }} saat tunnel berhasil dibuat.
+                                Saldo akan dipotong <span id="costNote">Rp. {{ formatRupiah($minPrice ?? $tunnelPrice) }}</span> saat tunnel berhasil dibuat.
                             </div>
                         </div>
                         <div class="d-flex flex-wrap gap-2">
@@ -122,4 +138,30 @@
             </div>
         </div>
     </div>
+
+    @push('script')
+        <script>
+            (function () {
+                var select = document.getElementById('package');
+                var cost = document.getElementById('cost');
+                var note = document.getElementById('costNote');
+                if (!select || !cost) return;
+
+                function format(n) {
+                    return 'Rp. ' + Number(n || 0).toLocaleString('id-ID');
+                }
+
+                function sync() {
+                    var opt = select.options[select.selectedIndex];
+                    var price = opt ? parseInt(opt.getAttribute('data-price'), 10) : 0;
+                    if (!price || isNaN(price)) return;
+                    cost.value = format(price);
+                    if (note) note.textContent = format(price);
+                }
+
+                select.addEventListener('change', sync);
+                sync();
+            })();
+        </script>
+    @endpush
 </x-app-layout>

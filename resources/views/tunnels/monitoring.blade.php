@@ -95,7 +95,7 @@
                                             @endif
                                         </div>
                                     </td>
-                                    <td class="small text-gray-600">{{ $item->server }}</td>
+                                    <td class="small text-gray-600">{{ $item->server }} · {{ $item->packageLabel() }}</td>
                                     <td>
                                         <span class="badge rounded-pill {{ $item->statusBadgeClass() }}">{{ $item->statusLabel() }}</span>
                                     </td>
@@ -105,7 +105,7 @@
                                     </td>
                                     <td class="text-end">
                                         <form action="{{ route('tunnels.renew', $item) }}" method="post" class="d-inline"
-                                            data-confirm="Perpanjang tunnel {{ $item->username }}? Saldo akan dipotong Rp. {{ formatRupiah($tunnelPrice) }}."
+                                            data-confirm="Perpanjang tunnel {{ $item->username }}? Saldo akan dipotong Rp. {{ formatRupiah(\App\Support\TunnelPackages::priceForProfile($item->profile)) }}."
                                             data-confirm-ok="Ya, Perpanjang">
                                             @csrf
                                             <button class="btn btn-sm btn-success" type="submit" title="Perpanjang tunnel"

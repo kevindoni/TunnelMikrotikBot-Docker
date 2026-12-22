@@ -55,9 +55,10 @@
                         <div class="alert alert-info alert-icon mb-3" role="alert">
                             <div class="alert-icon-aside"><i data-feather="info"></i></div>
                             <div class="alert-icon-content small">
-                                Harga ini dipakai di seluruh aplikasi: potongan saldo saat membuat tunnel, halaman
-                                landing, halaman buat tunnel, panduan, dan syarat &amp; ketentuan. Rentang yang diizinkan
-                                Rp. {{ formatRupiah($minPrice) }} – Rp. {{ formatRupiah($maxPrice) }}.
+                                Harga global ini dipakai untuk paket yang tidak memiliki harga khusus di
+                                <code>TUNNEL_PACKAGES</code>, serta ditampilkan di landing page, panduan, dan syarat
+                                &amp; ketentuan bila paket tidak diberi harga. Rentang yang diizinkan
+                                Rp. {{ formatRupiah($minPrice) }} - Rp. {{ formatRupiah($maxPrice) }}.
                             </div>
                         </div>
 
@@ -72,7 +73,7 @@
             </div>
         </div>
         <div class="col-xl-5 mb-4">
-            <div class="card shadow-sm border-start-lg border-start-primary">
+            <div class="card shadow-sm border-start-lg border-start-primary mb-4">
                 <div class="card-body">
                     <div class="small text-gray-500 text-uppercase fw-600 letter-spacing mb-1">Pratinjau</div>
                     <div class="h4 mb-1" id="pricePreview">Rp. {{ formatRupiah($tunnelPrice) }}</div>
@@ -80,17 +81,31 @@
                     <ul class="list-unstyled small text-gray-600 mb-0">
                         <li class="mb-2 d-flex">
                             <span class="icon-stack bg-success-soft text-success me-2 flex-shrink-0"><i data-feather="check-circle"></i></span>
-                            <span>Saldo pengguna dipotong sebesar harga aktif saat tunnel berhasil dibuat.</span>
+                            <span>Saldo pengguna dipotong sebesar harga paket saat tunnel berhasil dibuat.</span>
                         </li>
                         <li class="mb-2 d-flex">
                             <span class="icon-stack bg-warning-soft text-warning me-2 flex-shrink-0"><i data-feather="alert-triangle"></i></span>
-                            <span>Pengguna dengan saldo di bawah harga aktif tidak dapat membuat tunnel.</span>
+                            <span>Pengguna dengan saldo di bawah harga paket tidak dapat membuat tunnel.</span>
                         </li>
                         <li class="d-flex">
                             <span class="icon-stack bg-primary-soft text-primary me-2 flex-shrink-0"><i data-feather="clipboard"></i></span>
                             <span>Setiap perubahan harga tercatat di Log Aktivitas.</span>
                         </li>
                     </ul>
+                </div>
+            </div>
+            <div class="card shadow-sm">
+                <div class="card-header fw-600"><i data-feather="layers" class="me-1 text-primary"></i> Paket Aktif</div>
+                <div class="list-group list-group-flush small">
+                    @foreach ($packages as $package)
+                        <div class="list-group-item d-flex justify-content-between align-items-start">
+                            <div>
+                                <div class="fw-600">{{ $package['label'] }}</div>
+                                <div class="text-gray-500"><code>{{ $package['profile'] }}</code>@if ($package['description'] !== '') · {{ $package['description'] }}@endif @if ($package['rate_limit'] !== '') · {{ $package['rate_limit'] }}@endif</div>
+                            </div>
+                            <span class="fw-600">Rp. {{ formatRupiah($package['resolved_price']) }}</span>
+                        </div>
+                    @endforeach
                 </div>
             </div>
         </div>

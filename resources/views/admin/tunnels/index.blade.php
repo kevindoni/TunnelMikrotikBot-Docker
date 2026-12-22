@@ -106,7 +106,7 @@
                                         <div class="fw-600">{{ $item->user->name ?? '-' }}</div>
                                         <div class="text-gray-500">{{ $item->user->email ?? '-' }}</div>
                                     </td>
-                                    <td class="small">{{ $item->server }}<div class="text-gray-500">{{ $item->url }}:{{ $item->api }}</div></td>
+                                    <td class="small">{{ $item->server }}<div class="text-gray-500">{{ $item->url }}:{{ $item->api }}</div><span class="badge bg-blue-soft text-blue mt-1">{{ $item->packageLabel() }}</span></td>
                                     <td class="small">
                                         <span class="badge bg-orange-soft text-orange">API {{ $item->to_ports_api }}</span>
                                         <span class="badge bg-teal-soft text-teal">Winbox {{ $item->to_ports_winbox }}</span>

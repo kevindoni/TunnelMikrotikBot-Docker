@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Setting;
 use App\Models\Tunnel;
 use App\Services\TunnelRenewalService;
 use Illuminate\Console\Command;
@@ -25,7 +24,6 @@ class ProcessTunnelExpiry extends Command
 
     public function handle(TunnelRenewalService $renewal): int
     {
-        $price = $renewal->price();
         $threshold = now()->addDay();
 
         $renewed = 0;
@@ -38,7 +36,7 @@ class ProcessTunnelExpiry extends Command
             ->where('expired', '<=', $threshold)
             ->orderBy('expired')
             ->get()
-            ->each(function (Tunnel $tunnel) use ($renewal, $price, &$renewed, &$failed) {
+            ->each(function (Tunnel $tunnel) use ($renewal, &$renewed, &$failed) {
                 if (! $tunnel->user) {
                     return;
                 }
@@ -55,9 +53,8 @@ class ProcessTunnelExpiry extends Command
         $deactivated = $renewal->deactivateExpired();
 
         $this->info(sprintf(
-            'Proses masa aktif selesai: %d diperpanjang otomatis (harga Rp. %s), %d gagal (saldo tidak cukup), %d dinonaktifkan karena kedaluwarsa.',
+            'Proses masa aktif selesai: %d diperpanjang otomatis (sesuai harga paket masing-masing), %d gagal (saldo tidak cukup), %d dinonaktifkan karena kedaluwarsa.',
             $renewed,
-            formatRupiah($price),
             $failed,
             $deactivated
         ));

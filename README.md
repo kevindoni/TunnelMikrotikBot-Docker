@@ -112,8 +112,10 @@ php artisan queue:work
 
 ### Perpanjangan & Masa Aktif Tunnel
 
-Tunnel memiliki masa aktif 1 bulan. Harga perpanjangan mengikuti pengaturan harga tunnel di menu
-**Administrasi → Pengaturan Harga** dan dipotong dari saldo pengguna.
+Tunnel memiliki masa aktif 1 bulan. Harga pembuatan dan perpanjangan mengikuti paket tunnel
+
+yang dipilih (lihat bagian **Paket / PPP profile**); bila paket tidak memiliki harga khusus,
+dipakai harga global di menu **Administrasi → Pengaturan Harga**. Biaya dipotong dari saldo pengguna.
 
 - Perpanjangan manual: tombol **Perpanjang** di halaman detail atau monitoring tunnel.
 - Perpanjangan otomatis (opsional saat membuat tunnel atau lewat tombol di detail tunnel): tunnel diperpanjang
@@ -154,6 +156,35 @@ Catatan: semua tunnel tetap dibuat pada RouterOS yang terhubung lewat `MIKROTIK_
 jadi daftar ini cocok untuk beberapa alamat/alias yang mengarah ke server yang sama
 (misalnya IP dan domain). Nilai `server` yang dipilih dipakai untuk script
 `l2tp-client` (`connect-to`) dan `ip_server` di halaman detail tunnel.
+
+## Paket / PPP profile
+
+Pilihan paket pada form **Buat Tunnel** diatur lewat environment `TUNNEL_PACKAGES`
+dengan format `Label|profile|harga|deskripsi|rate_limit` dipisahkan koma. Harga,
+deskripsi, dan `rate_limit` opsional; harga kosong memakai harga global tunnel.
+`profile` harus sama dengan nama PPP profile di RouterOS, dan `rate_limit` memakai
+format RouterOS (misalnya `5M/5M`). Jika kosong, dipakai paket default
+`Standar|default`.
+
+Contoh:
+
+```bash
+TUNNEL_PACKAGES="Hemat|hemat|1500|Kecepatan 2 Mbps|3M/3M,Standar|default|2000|Kecepatan 5 Mbps|5M/5M,Premium|premium|4000|Kecepatan 10 Mbps|10M/10M"
+```
+
+Satu RouterOS (CHR) dapat melayani beberapa paket sekaligus karena setiap akun PPP
+secret memakai `profile` sesuai paket yang dipilih. Buat/perbarui PPP profile di
+RouterOS dari daftar paket dengan:
+
+```bash
+php artisan tunnels:sync-profiles
+```
+
+Perintah ini membuat profile yang belum ada, memperbarui `rate-limit` /
+`local-address` / `remote-address` / `change-tcp-mss` bila berbeda, dan tidak
+mengubah profile yang sudah sesuai. `local-address` memakai `10.10.0.1`,
+`remote-address` memakai `tunnel-pool`, dan `change-tcp-mss=yes`. Jalankan ulang
+perintah ini setiap kali `TUNNEL_PACKAGES` berubah.
 
 ## Menjalankan dengan Docker
 
@@ -252,6 +283,9 @@ docker compose --env-file .env.docker logs migrate
 
 # Jalankan perintah expiry secara manual
 docker compose --env-file .env.docker exec app php artisan tunnels:process-expiry
+
+# Sinkronkan paket ke PPP profile RouterOS (setelah mengubah TUNNEL_PACKAGES)
+docker compose --env-file .env.docker exec app php artisan tunnels:sync-profiles
 
 # Hentikan container tanpa menghapus data database
 docker compose --env-file .env.docker down

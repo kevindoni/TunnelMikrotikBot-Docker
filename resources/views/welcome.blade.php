@@ -70,8 +70,8 @@
                             <div class="app-hero-stat-label">Masa aktif tunnel</div>
                         </div>
                         <div>
-                            <div class="app-hero-stat-value">Rp. {{ formatRupiah($tunnelPrice) }}</div>
-                            <div class="app-hero-stat-label">Per tunnel / bulan</div>
+                            <div class="app-hero-stat-value">Rp. {{ formatRupiah(\App\Support\TunnelPackages::minPrice()) }}</div>
+                            <div class="app-hero-stat-label">Mulai per tunnel / bulan</div>
                         </div>
                     </div>
                 </div>
@@ -180,8 +180,8 @@
                         <div class="card-body text-center p-4">
                             <div class="app-step-number">2</div>
                             <h5>Buat Tunnel</h5>
-                            <p class="text-muted small mb-0">Pilih server, tentukan username dan password. Sistem membuat akun
-                                L2TP beserta 3 aturan NAT.</p>
+                            <p class="text-muted small mb-0">Pilih server dan paket, tentukan username dan password. Sistem membuat akun
+                                L2TP dengan profil PPP paket tersebut beserta 3 aturan NAT.</p>
                         </div>
                     </div>
                 </div>
@@ -204,31 +204,43 @@
             <div class="row justify-content-center">
                 <div class="col-lg-6 text-center mb-4">
                     <span class="app-section-label">Harga</span>
-                    <h2 class="mb-2">Harga Sederhana</h2>
+                    <h2 class="mb-2">Pilih Paket Sesuai Kebutuhan</h2>
                     <p class="text-muted mb-0">Tanpa biaya tersembunyi.</p>
                 </div>
             </div>
             <div class="row justify-content-center">
-                <div class="col-lg-5">
-                    <div class="card app-price-card border-0 shadow text-center">
-                        <div class="card-body py-5">
-                            <div class="text-uppercase small fw-bold text-primary letter-spacing mb-2">Tunnel VPN</div>
-                            <div class="display-4 fw-bold mb-1">Rp. {{ formatRupiah($tunnelPrice) }}</div>
-                            <div class="text-muted mb-4">per tunnel / bulan</div>
-                            <ul class="app-check-list d-inline-block text-start mb-4">
-                                <li><i data-feather="check-circle"></i> 1 akun L2TP + 3 port akses</li>
-                                <li><i data-feather="check-circle"></i> API, Winbox, dan WebFig</li>
-                                <li><i data-feather="check-circle"></i> Script konfigurasi otomatis</li>
-                                <li><i data-feather="check-circle"></i> Monitoring masa aktif &amp; perpanjang otomatis</li>
-                            </ul>
-                            <div>
-                                <a class="btn btn-primary btn-lg" href="{{ route('register') }}">
-                                    <i data-feather="user-plus" class="me-2"></i> Daftar Sekarang
-                                </a>
+                @foreach ($packages as $package)
+                    <div class="col-md-6 col-xl-4 mb-4">
+                        <div class="card h-100 app-price-card border-0 shadow text-center">
+                            <div class="card-body py-4 d-flex flex-column">
+                                <div class="text-uppercase small fw-bold text-primary letter-spacing mb-2">{{ $package['label'] }}</div>
+                                <div class="display-6 fw-bold mb-1">Rp. {{ formatRupiah($package['resolved_price']) }}</div>
+                                <div class="text-muted mb-3">per tunnel / bulan</div>
+                                @if ($package['description'] !== '' || $package['rate_limit'] !== '')
+                                    <div class="mb-3">
+                                        @if ($package['description'] !== '')
+                                            <span class="badge bg-light text-gray-700 me-1">{{ $package['description'] }}</span>
+                                        @endif
+                                        @if ($package['rate_limit'] !== '')
+                                            <span class="badge bg-light text-gray-700">{{ $package['rate_limit'] }}</span>
+                                        @endif
+                                    </div>
+                                @endif
+                                <ul class="app-check-list d-inline-block text-start mb-4">
+                                    <li><i data-feather="check-circle"></i> 1 akun L2TP + 3 port akses</li>
+                                    <li><i data-feather="check-circle"></i> API, Winbox, dan WebFig</li>
+                                    <li><i data-feather="check-circle"></i> Script konfigurasi otomatis</li>
+                                    <li><i data-feather="check-circle"></i> Monitoring masa aktif &amp; perpanjang otomatis</li>
+                                </ul>
+                                <div class="mt-auto">
+                                    <a class="btn btn-primary btn-lg" href="{{ route('register') }}">
+                                        <i data-feather="user-plus" class="me-2"></i> Daftar Sekarang
+                                    </a>
+                                </div>
                             </div>
                         </div>
                     </div>
-                </div>
+                @endforeach
             </div>
         </div>
     </section>

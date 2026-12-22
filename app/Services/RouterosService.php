@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\TunnelPackages;
 use RouterOS\Client;
 use RouterOS\Config;
 use RouterOS\Query;
@@ -9,6 +10,10 @@ use RuntimeException;
 
 class RouterosService
 {
+    public const PROFILE_LOCAL_ADDRESS = '10.10.0.1';
+
+    public const PROFILE_REMOTE_ADDRESS = 'tunnel-pool';
+
     protected Config $config;
     protected ?Client $ros = null;
 
@@ -42,6 +47,177 @@ class RouterosService
         return $this->ros;
     }
 
+    /**
+     * Ambil daftar PPP profile dari RouterOS.
+     *
+     * @return array<int, array<string, string>>
+     */
+    public function getPppProfiles(): array
+    {
+        $raw = $this->client()->query(new Query('/ppp/profile/print'))->read(false);
+        $this->assertNoTrap($raw, 'daftar PPP profile');
+
+        return $this->parseRecords($raw);
+    }
+
+    /**
+     * Cari satu PPP profile berdasarkan nama.
+     *
+     * @return array<string, string>|null
+     */
+    public function findPppProfile(string $name): ?array
+    {
+        $raw = $this->client()
+            ->query((new Query('/ppp/profile/print'))->where('name', $name))
+            ->read(false);
+        $this->assertNoTrap($raw, 'PPP profile ' . $name);
+
+        foreach ($this->parseRecords($raw) as $record) {
+            if (($record['name'] ?? null) === $name) {
+                return $record;
+            }
+        }
+
+        return null;
+    }
+
+    public function profileExists(string $name): bool
+    {
+        return $this->findPppProfile($name) !== null;
+    }
+
+    /**
+     * Buat PPP profile baru untuk sebuah paket.
+     *
+     * @param array{label?: string, profile: string, rate_limit?: string} $package
+     */
+    public function addPppProfile(array $package): void
+    {
+        $query = new Query('/ppp/profile/add');
+        $query->equal('name', $package['profile']);
+        $query->equal('local-address', self::PROFILE_LOCAL_ADDRESS);
+        $query->equal('remote-address', self::PROFILE_REMOTE_ADDRESS);
+        $query->equal('change-tcp-mss', 'yes');
+
+        if (($package['rate_limit'] ?? '') !== '') {
+            $query->equal('rate-limit', $package['rate_limit']);
+        }
+
+        if (($package['label'] ?? '') !== '') {
+            $query->equal('comment', 'TunnelMikrotikBot: ' . $package['label']);
+        }
+
+        $raw = $this->client()->query($query)->read(false);
+        $this->assertNoTrap($raw, 'tambah PPP profile ' . $package['profile']);
+    }
+
+    /**
+     * Perbarui PPP profile agar sesuai konfigurasi paket.
+     *
+     * @param array{label?: string, profile: string, rate_limit?: string} $package
+     * @param array<string, string> $existing
+     */
+    public function updatePppProfile(array $existing, array $package): void
+    {
+        $id = $existing['.id'] ?? null;
+
+        if ($id === null || $id === '') {
+            throw new RuntimeException('PPP profile ' . $package['profile'] . ' tidak memiliki .id di RouterOS.');
+        }
+
+        $query = new Query('/ppp/profile/set');
+        $query->equal('.id', $id);
+        $query->equal('local-address', self::PROFILE_LOCAL_ADDRESS);
+        $query->equal('remote-address', self::PROFILE_REMOTE_ADDRESS);
+        $query->equal('change-tcp-mss', 'yes');
+
+        if (($package['rate_limit'] ?? '') !== '') {
+            $query->equal('rate-limit', $package['rate_limit']);
+        } else {
+            $query->add('!rate-limit');
+        }
+
+        if (($package['label'] ?? '') !== '') {
+            $query->equal('comment', 'TunnelMikrotikBot: ' . $package['label']);
+        }
+
+        $raw = $this->client()->query($query)->read(false);
+        $this->assertNoTrap($raw, 'perbarui PPP profile ' . $package['profile']);
+    }
+
+    /**
+     * Pastikan PPP profile untuk paket tersedia; buat bila belum ada.
+     *
+     * @param array{label?: string, profile: string, rate_limit?: string} $package
+     */
+    public function ensureProfile(array $package): void
+    {
+        if (! $this->profileExists($package['profile'])) {
+            $this->addPppProfile($package);
+        }
+    }
+
+    /**
+     * Sinkronkan seluruh paket ke PPP profile RouterOS.
+     *
+     * @param array<int, array{label?: string, profile: string, rate_limit?: string}> $packages
+     * @return array{created: array<int, string>, updated: array<int, string>, unchanged: array<int, string>}
+     */
+    public function syncProfiles(array $packages): array
+    {
+        $result = [
+            'created' => [],
+            'updated' => [],
+            'unchanged' => [],
+        ];
+
+        foreach ($packages as $package) {
+            $profile = (string) ($package['profile'] ?? '');
+
+            if ($profile === '') {
+                continue;
+            }
+
+            $existing = $this->findPppProfile($profile);
+
+            if ($existing === null) {
+                $this->addPppProfile($package);
+                $result['created'][] = $profile;
+
+                continue;
+            }
+
+            if ($this->profileMatches($existing, $package)) {
+                $result['unchanged'][] = $profile;
+
+                continue;
+            }
+
+            $this->updatePppProfile($existing, $package);
+            $result['updated'][] = $profile;
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param array<string, string> $existing
+     * @param array{rate_limit?: string} $package
+     */
+    protected function profileMatches(array $existing, array $package): bool
+    {
+        $rateLimit = trim((string) ($existing['rate-limit'] ?? ''));
+
+        if ($rateLimit === '0/0') {
+            $rateLimit = '';
+        }
+
+        return ($existing['local-address'] ?? '') === self::PROFILE_LOCAL_ADDRESS
+            && ($existing['remote-address'] ?? '') === self::PROFILE_REMOTE_ADDRESS
+            && in_array(strtolower((string) ($existing['change-tcp-mss'] ?? '')), ['yes', 'true'], true)
+            && $rateLimit === trim((string) ($package['rate_limit'] ?? ''));
+    }
+
     public function connect(): bool
     {
         try {
@@ -57,6 +233,13 @@ class RouterosService
 
     public function addTunnel($name, $pass, $localaddress, $remoteadress, $mainprofile)
     {
+        if (! $this->profileExists($mainprofile)) {
+            throw new RuntimeException(
+                'PPP profile "' . $mainprofile . '" belum tersedia di RouterOS. '
+                . 'Jalankan "php artisan tunnels:sync-profiles" atau buat profile tersebut di RouterOS.'
+            );
+        }
+
         $query = new Query('/ppp/secret/add');
         $query->equal('name', $name);
         $query->equal('password', $pass);
@@ -70,7 +253,52 @@ class RouterosService
         $query->equal('profile', $mainprofile);
         $query->equal('service', 'l2tp');
 
-        return $this->client()->qr($query);
+        $raw = $this->client()->query($query)->read(false);
+        $this->assertNoTrap($raw, 'tambah PPP secret ' . $name);
+
+        return null;
+    }
+
+    /**
+     * Hapus artefak tunnel (PPP secret dan NAT) yang sempat dibuat saat rollback.
+     *
+     * @param array<int, string> $natPorts
+     */
+    public function removeTunnelArtifacts(string $name, array $natPorts = [], bool $removeSecret = true): void
+    {
+        $client = $this->client();
+
+        foreach ($natPorts as $port) {
+            $raw = $client->query((new Query('/ip/firewall/nat/print'))->where('dst-port', $port))->read(false);
+
+            if (in_array('!trap', $raw, true) || in_array('!fatal', $raw, true)) {
+                continue;
+            }
+
+            foreach ($this->parseRecords($raw) as $row) {
+                $comment = strtoupper((string) ($row['comment'] ?? ''));
+
+                if (isset($row['.id']) && str_starts_with($comment, strtoupper($name) . '-NAT')) {
+                    $client->query((new Query('/ip/firewall/nat/remove'))->equal('.id', $row['.id']))->read(false);
+                }
+            }
+        }
+
+        if (! $removeSecret) {
+            return;
+        }
+
+        $raw = $client->query((new Query('/ppp/secret/print'))->where('name', $name))->read(false);
+
+        if (in_array('!trap', $raw, true) || in_array('!fatal', $raw, true)) {
+            return;
+        }
+
+        foreach ($this->parseRecords($raw) as $row) {
+            if (isset($row['.id'])) {
+                $client->query((new Query('/ppp/secret/remove'))->equal('.id', $row['.id']))->read(false);
+            }
+        }
     }
 
     public function addFirewallNatApi($name, $remoteadress, $portapi)
@@ -85,7 +313,10 @@ class RouterosService
             ->equal('comment', strtoupper($name . '-NAT-API'))
             ->equal('disabled', 'no');
 
-        return $this->client()->qr($api);
+        $raw = $this->client()->query($api)->read(false);
+        $this->assertNoTrap($raw, 'tambah NAT API ' . $name);
+
+        return null;
     }
 
     public function addFirewallNatWinbox($name, $remoteadress, $portwinbox)
@@ -100,7 +331,10 @@ class RouterosService
             ->equal('comment', strtoupper($name . '-NAT-WINBOX'))
             ->equal('disabled', 'no');
 
-        return $this->client()->qr($winbox);
+        $raw = $this->client()->query($winbox)->read(false);
+        $this->assertNoTrap($raw, 'tambah NAT Winbox ' . $name);
+
+        return null;
     }
 
     public function addFirewallNatWeb($name, $remoteadress, $portweb)
@@ -115,7 +349,10 @@ class RouterosService
             ->equal('comment', strtoupper($name . '-NAT-WEB'))
             ->equal('disabled', 'no');
 
-        return $this->client()->qr($web);
+        $raw = $this->client()->query($web)->read(false);
+        $this->assertNoTrap($raw, 'tambah NAT Web ' . $name);
+
+        return null;
     }
 
     public function editTunnel($id, $username, $password, $localaddress, $remoteaddress)
@@ -162,6 +399,52 @@ class RouterosService
             'identity' => $identityAttributes['name'] ?? null,
             'resource' => $resourceAttributes,
         ];
+    }
+
+    /**
+     * Ubah balasan mentah RouterOS menjadi daftar record (setiap !re).
+     *
+     * @param  array<int, string>  $raw
+     * @return array<int, array<string, string>>
+     */
+    protected function parseRecords(array $raw): array
+    {
+        $records = [];
+        $current = null;
+
+        foreach ($raw as $word) {
+            if (! is_string($word)) {
+                continue;
+            }
+
+            if ($word === '!re') {
+                if ($current !== null) {
+                    $records[] = $current;
+                }
+                $current = [];
+
+                continue;
+            }
+
+            if (in_array($word, ['!done', '!trap', '!fatal'], true)) {
+                if ($current !== null) {
+                    $records[] = $current;
+                    $current = null;
+                }
+
+                continue;
+            }
+
+            if ($current !== null && preg_match('/^=([^=]+)=(.*)$/s', $word, $matches)) {
+                $current[$matches[1]] = $matches[2];
+            }
+        }
+
+        if ($current !== null) {
+            $records[] = $current;
+        }
+
+        return $records;
     }
 
     /**

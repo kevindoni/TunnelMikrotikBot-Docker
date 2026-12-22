@@ -28,6 +28,43 @@ $parseServers = function (?string $raw): array {
     return $servers;
 };
 
+$parsePackages = function (?string $raw): array {
+    $packages = [];
+
+    foreach (explode(',', (string) $raw) as $entry) {
+        $parts = array_map('trim', explode('|', $entry));
+
+        if (count($parts) < 2 || $parts[0] === '' || $parts[1] === '') {
+            continue;
+        }
+
+        $rawPrice = $parts[2] ?? '';
+        $price = $rawPrice !== '' && is_numeric($rawPrice) && (int) $rawPrice > 0
+            ? (int) $rawPrice
+            : null;
+
+        $packages[] = [
+            'label' => $parts[0],
+            'profile' => $parts[1],
+            'price' => $price,
+            'description' => $parts[3] ?? '',
+            'rate_limit' => $parts[4] ?? '',
+        ];
+    }
+
+    if ($packages === []) {
+        $packages[] = [
+            'label' => 'Standar',
+            'profile' => 'default',
+            'price' => null,
+            'description' => '',
+            'rate_limit' => '',
+        ];
+    }
+
+    return $packages;
+};
+
 return [
 
     /*
@@ -44,5 +81,25 @@ return [
     */
 
     'servers' => $parseServers(env('TUNNEL_SERVERS')),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Paket / PPP profile
+    |--------------------------------------------------------------------------
+    |
+    | Daftar paket yang bisa dipilih saat membuat tunnel. Format env
+    | TUNNEL_PACKAGES: "Label|profile|harga|deskripsi|rate_limit,...".
+    | Harga, deskripsi, dan rate_limit opsional; jika harga kosong, dipakai
+    | harga global tunnel (Pengaturan Harga). Rate limit memakai format
+    | RouterOS, misalnya 5M/5M. Contoh:
+    |
+    | TUNNEL_PACKAGES="Hemat|hemat|1500|Kecepatan 2 Mbps|3M/3M,Standar|default|2000|Kecepatan 5 Mbps|5M/5M,Premium|premium|4000|Kecepatan 10 Mbps|10M/10M"
+    |
+    | Nama profile harus sama dengan nama PPP profile di RouterOS. Jalankan
+    | php artisan tunnels:sync-profiles agar profile dibuat/diperbarui.
+    |
+    */
+
+    'packages' => $parsePackages(env('TUNNEL_PACKAGES')),
 
 ];
