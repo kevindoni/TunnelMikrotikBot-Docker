@@ -4,6 +4,7 @@ services:
       context: .
       dockerfile: Dockerfile
     image: tunnel-mikrotikbot:local
+    pull_policy: build
     env_file:
       - .env.docker
     environment:
@@ -12,9 +13,6 @@ services:
       DB_CONNECTION: mysql
       DB_HOST: db
       DB_PORT: 3306
-      DB_DATABASE: ${MYSQL_DATABASE:-tunnelmikrotikbot}
-      DB_USERNAME: ${MYSQL_USER:-tunnel}
-      DB_PASSWORD: ${MYSQL_PASSWORD:-change-me}
       MAIL_MAILER: smtp
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
@@ -28,6 +26,7 @@ services:
 
   migrate:
     image: tunnel-mikrotikbot:local
+    pull_policy: build
     env_file:
       - .env.docker
     environment:
@@ -36,10 +35,7 @@ services:
       DB_CONNECTION: mysql
       DB_HOST: db
       DB_PORT: 3306
-      DB_DATABASE: ${MYSQL_DATABASE:-tunnelmikrotikbot}
-      DB_USERNAME: ${MYSQL_USER:-tunnel}
-      DB_PASSWORD: ${MYSQL_PASSWORD:-change-me}
-    command: ["php", "artisan", "migrate", "--force"]
+    command: ["tunnel-migrate"]
     depends_on:
       db:
         condition: service_healthy
@@ -47,6 +43,7 @@ services:
 
   queue:
     image: tunnel-mikrotikbot:local
+    pull_policy: build
     env_file:
       - .env.docker
     environment:
@@ -55,9 +52,6 @@ services:
       DB_CONNECTION: mysql
       DB_HOST: db
       DB_PORT: 3306
-      DB_DATABASE: ${MYSQL_DATABASE:-tunnelmikrotikbot}
-      DB_USERNAME: ${MYSQL_USER:-tunnel}
-      DB_PASSWORD: ${MYSQL_PASSWORD:-change-me}
       QUEUE_CONNECTION: database
     command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--timeout=90"]
     user: www-data
@@ -70,6 +64,7 @@ services:
 
   scheduler:
     image: tunnel-mikrotikbot:local
+    pull_policy: build
     env_file:
       - .env.docker
     environment:
@@ -78,9 +73,6 @@ services:
       DB_CONNECTION: mysql
       DB_HOST: db
       DB_PORT: 3306
-      DB_DATABASE: ${MYSQL_DATABASE:-tunnelmikrotikbot}
-      DB_USERNAME: ${MYSQL_USER:-tunnel}
-      DB_PASSWORD: ${MYSQL_PASSWORD:-change-me}
     command: ["php", "artisan", "schedule:work"]
     user: www-data
     depends_on:
@@ -105,11 +97,8 @@ services:
   db:
     image: mysql:8.0
     command: --default-authentication-plugin=mysql_native_password
-    environment:
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-tunnelmikrotikbot}
-      MYSQL_USER: ${MYSQL_USER:-tunnel}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change-me}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root-change-me}
+    env_file:
+      - .env.docker
     ports:
       - "${DB_FORWARD_PORT:-3307}:3306"
     healthcheck:

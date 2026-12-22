@@ -169,6 +169,9 @@ Perintah berguna:
 # Lihat log aplikasi dan worker
 docker compose --env-file .env.docker logs -f app queue scheduler
 
+# Jika migration gagal, lihat pesan database lengkap
+docker compose --env-file .env.docker logs migrate
+
 # Jalankan perintah expiry secara manual
 docker compose --env-file .env.docker exec app php artisan tunnels:process-expiry
 
