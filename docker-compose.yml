@@ -1,12 +1,8 @@
 services:
   app:
-    build:
-      # Build from the Git repository rather than the local checkout. Hostinger
-      # Docker Manager runs its deploy phase in /docker/<project>, where only
-      # the Compose file and .env are present, so a local context would be empty.
-      context: https://github.com/kevindoni/TunnelMikrotikBot-Docker.git#master
-      dockerfile: Dockerfile
-    image: tunnel-mikrotikbot:local
+    # Published by .github/workflows/docker-publish.yml on every push to master.
+    # Docker Manager requires prebuilt images (no build: section).
+    image: ghcr.io/kevindoni/tunnelmikrotikbot:latest
     environment:
       APP_NAME: ${APP_NAME:-TunnelMikrotikBot}
       APP_ENV: ${APP_ENV:-production}
@@ -49,7 +45,7 @@ services:
       - app_storage:/var/www/html/storage
 
   migrate:
-    image: tunnel-mikrotikbot:local
+    image: ghcr.io/kevindoni/tunnelmikrotikbot:latest
     environment:
       APP_NAME: ${APP_NAME:-TunnelMikrotikBot}
       APP_ENV: ${APP_ENV:-production}
@@ -85,7 +81,7 @@ services:
       - app_storage:/var/www/html/storage
 
   queue:
-    image: tunnel-mikrotikbot:local
+    image: ghcr.io/kevindoni/tunnelmikrotikbot:latest
     environment:
       APP_NAME: ${APP_NAME:-TunnelMikrotikBot}
       APP_ENV: ${APP_ENV:-production}
@@ -122,7 +118,7 @@ services:
       - app_storage:/var/www/html/storage
 
   scheduler:
-    image: tunnel-mikrotikbot:local
+    image: ghcr.io/kevindoni/tunnelmikrotikbot:latest
     environment:
       APP_NAME: ${APP_NAME:-TunnelMikrotikBot}
       APP_ENV: ${APP_ENV:-production}
@@ -158,12 +154,9 @@ services:
       - app_storage:/var/www/html/storage
 
   web:
-    build:
-      # Nginx config and public assets are baked into the image so the web
-      # service does not depend on source files next to docker-compose.yml.
-      context: https://github.com/kevindoni/TunnelMikrotikBot-Docker.git#master
-      dockerfile: docker/nginx/Dockerfile
-    image: tunnel-mikrotikbot-web:local
+    # Nginx config and public assets are baked into this image, so the web
+    # service does not depend on source files next to docker-compose.yml.
+    image: ghcr.io/kevindoni/tunnelmikrotikbot-web:latest
     ports:
       - "${APP_PORT:-8080}:80"
     depends_on:

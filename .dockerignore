@@ -21,3 +21,4 @@ php_error.log
 .phpunit.result.cache
 tests
 docker-compose*.override.yml
+docker-compose.build.yml

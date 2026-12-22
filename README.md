@@ -138,21 +138,32 @@ Docker Compose menyediakan PHP-FPM, Nginx, MySQL, worker queue, scheduler Larave
 dan Mailpit untuk email development. Compose dapat dijalankan langsung dari hasil
 clone repository; file `.env.docker` lokal bersifat opsional.
 
-Build image `app` dan `web` memakai Git repository sebagai build context
-(`https://github.com/kevindoni/TunnelMikrotikBot-Docker.git#master`), bukan folder
-lokal. Hostinger Docker Manager menjalankan tahap deploy di `/docker/<project>` yang
-hanya berisi `docker-compose.yml` dan `.env`, sehingga context lokal akan kosong dan
-build gagal. Karena itu, perubahan kode harus di-commit dan di-push ke branch
-`master` sebelum deployment; Docker Manager akan membangun image langsung dari
-repository tersebut. `docker/nginx/Dockerfile` menyalin konfigurasi Nginx dan folder
-`public` ke image `web`, sehingga service web tidak membutuhkan file sumber di
-sebelah Compose.
+Image `app` dan `web` sudah dibangun otomatis oleh GitHub Actions
+(`.github/workflows/docker-publish.yml`) dan dipublikasikan ke GHCR setiap kali
+branch `master` di-push:
+
+- `ghcr.io/kevindoni/tunnelmikrotikbot:latest`
+- `ghcr.io/kevindoni/tunnelmikrotikbot-web:latest`
+
+`docker-compose.yml` hanya merujuk ke image tersebut tanpa section `build`, karena
+Hostinger Docker Manager tidak mendukung service dengan `build` dan menjalankan
+tahap deploy di `/docker/<project>` yang hanya berisi `docker-compose.yml` dan
+`.env`. Image `web` sudah berisi konfigurasi Nginx dan folder `public`, sehingga
+tidak membutuhkan file sumber di sebelah Compose. Setiap perubahan kode harus
+di-commit dan di-push ke `master`; tunggu workflow Actions selesai sebelum
+men-deploy ulang dari Docker Manager. Pastikan kedua package GHCR bersifat public
+agar VPS dapat menarik image tanpa login registry.
+
+Untuk build lokal dari source, gunakan file override:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.build.yml build
+```
 
 Image Docker memakai `docker-dependencies.json` sebagai salinan lockfile
 production. File tersebut disalin menjadi `composer.lock` hanya di dalam build
-stage, karena Docker Manager tidak selalu memasukkan file bernama `composer.lock`
-ke build context. Dependency production tetap sama dengan versi yang diuji
-aplikasi. Lockfile aplikasi tetap tersedia untuk development.
+stage. Dependency production tetap sama dengan versi yang diuji aplikasi.
+Lockfile aplikasi tetap tersedia untuk development.
 
 ### Persiapan
 
@@ -173,7 +184,7 @@ Edit kredensial database, Tripay, dan RouterOS sebelum deployment. Generate
 application key dengan perintah berikut bila diperlukan:
 
 ```bash
-docker compose --env-file .env.docker build
+docker compose -f docker-compose.yml -f docker-compose.build.yml --env-file .env.docker build
 docker compose --env-file .env.docker run --rm --no-deps app php artisan key:generate --show
 ```
 

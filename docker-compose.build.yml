@@ -1,0 +1,12 @@
+# Local development override: build the images from the checked-out source.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile
