@@ -510,8 +510,14 @@ class TunnelController extends Controller
 
     protected function allocatePort(string $type): string
     {
+        $reservedPorts = TunnelProtocols::reservedPorts();
+
         for ($attempt = 0; $attempt < 100; $attempt++) {
             $port = generatePort(4, $type);
+
+            if (in_array((int) $port, $reservedPorts, true)) {
+                continue;
+            }
 
             if (! Tunnel::query()->where($type, $port)->exists()) {
                 return $port;

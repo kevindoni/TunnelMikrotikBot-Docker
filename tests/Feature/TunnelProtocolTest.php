@@ -78,6 +78,11 @@ class TunnelProtocolTest extends TestCase
         }
     }
 
+    public function test_reserved_ports_cover_all_protocol_ports(): void
+    {
+        $this->assertSame([1701, 1723, 4443, 1194, 51820], TunnelProtocols::reservedPorts());
+    }
+
     public function test_generate_port_rejects_unknown_type(): void
     {
         $this->expectException(\InvalidArgumentException::class);

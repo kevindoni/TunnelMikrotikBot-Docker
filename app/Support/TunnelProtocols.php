@@ -152,6 +152,19 @@ class TunnelProtocols
         return self::find($key)['port'] ?? self::defaults()[strtolower((string) $key)] ?? 0;
     }
 
+    /**
+     * Port server protokol VPN yang tidak boleh dipakai sebagai port akses tunnel.
+     *
+     * @return int[]
+     */
+    public static function reservedPorts(): array
+    {
+        return array_values(array_unique(array_map(
+            fn (array $protocol) => (int) ($protocol['port'] ?? 0),
+            self::all()
+        )));
+    }
+
     public static function transport(?string $key): string
     {
         return self::transportFor(strtolower((string) $key));
