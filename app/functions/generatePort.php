@@ -1,18 +1,18 @@
 <?php
 
-function generatePort($digits = 4)
+function generatePort($digits = 4, $type = 'api')
 {
-    $i = 0; //counter
-    $portapi = ''; //our default pin is blank.
-    $portwinbox = '';
-    $portweb = '';
-    while ($i < $digits) {
-        //generate a random number between 0 and 9.
-        $portapi .= rand(1, 2);
-        $portwinbox .= rand(3, 4);
-        $portweb .= rand(5, 6);
-        $i++;
+    $ranges = [
+        'api' => [1111, 2222],
+        'winbox' => [3333, 4444],
+        'web' => [5555, 6666],
+    ];
+
+    if (! isset($ranges[$type])) {
+        throw new InvalidArgumentException("Tipe port tidak dikenal: {$type}");
     }
 
-    return $portapi;
+    [$min, $max] = $ranges[$type];
+
+    return (string) random_int($min, $max);
 }

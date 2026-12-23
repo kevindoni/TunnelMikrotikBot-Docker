@@ -147,9 +147,9 @@ class TunnelController extends Controller
 
     public function store(Request $request)
     {
-        $portapi = generatePort();
-        $portwinbox = generatePort();
-        $portweb = generatePort();
+        $portapi = $this->allocatePort('api');
+        $portwinbox = $this->allocatePort('winbox');
+        $portweb = $this->allocatePort('web');
 
         $iptunnel = '10.10.0.' . rand(40, 253);
         $localaddress = '10.10.0.1';
@@ -506,6 +506,21 @@ class TunnelController extends Controller
 
         return redirect()->route('tunnels.index')
             ->with('status', 'Tunnel anda berhasil dihapus.');
+    }
+
+    protected function allocatePort(string $type): string
+    {
+        for ($attempt = 0; $attempt < 100; $attempt++) {
+            $port = generatePort(4, $type);
+
+            if (! Tunnel::query()->where($type, $port)->exists()) {
+                return $port;
+            }
+        }
+
+        throw ValidationException::withMessages([
+            'username' => 'Tidak dapat mengalokasikan port tunnel yang unik. Silakan coba lagi.',
+        ]);
     }
 
     protected function authorizeTunnel(Tunnel $tunnel): void

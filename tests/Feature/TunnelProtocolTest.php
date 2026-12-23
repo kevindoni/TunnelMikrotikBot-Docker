@@ -62,6 +62,29 @@ class TunnelProtocolTest extends TestCase
         }
     }
 
+    public function test_generate_port_uses_service_specific_ranges(): void
+    {
+        for ($i = 0; $i < 25; $i++) {
+            $api = (int) generatePort(4, 'api');
+            $winbox = (int) generatePort(4, 'winbox');
+            $web = (int) generatePort(4, 'web');
+
+            $this->assertGreaterThanOrEqual(1111, $api);
+            $this->assertLessThanOrEqual(2222, $api);
+            $this->assertGreaterThanOrEqual(3333, $winbox);
+            $this->assertLessThanOrEqual(4444, $winbox);
+            $this->assertGreaterThanOrEqual(5555, $web);
+            $this->assertLessThanOrEqual(6666, $web);
+        }
+    }
+
+    public function test_generate_port_rejects_unknown_type(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        generatePort(4, 'unknown');
+    }
+
     public function test_protocol_ports_can_be_overridden_via_config(): void
     {
         config()->set('tunnel.protocols', [
@@ -136,6 +159,12 @@ class TunnelProtocolTest extends TestCase
         $this->assertSame('pptp', $tunnel->protocol);
         $this->assertSame('pptp', $tunnel->protocolKey());
         $this->assertSame('PPTP', $tunnel->protocolLabel());
+        $this->assertGreaterThanOrEqual(1111, (int) $tunnel->api);
+        $this->assertLessThanOrEqual(2222, (int) $tunnel->api);
+        $this->assertGreaterThanOrEqual(3333, (int) $tunnel->winbox);
+        $this->assertLessThanOrEqual(4444, (int) $tunnel->winbox);
+        $this->assertGreaterThanOrEqual(5555, (int) $tunnel->web);
+        $this->assertLessThanOrEqual(6666, (int) $tunnel->web);
 
         $this->actingAs($member)->get('/tunnels/details/tunnel-pptp')
             ->assertOk()
