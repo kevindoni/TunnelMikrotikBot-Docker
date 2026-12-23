@@ -14,6 +14,8 @@ class RouterosService
 
     public const PROFILE_REMOTE_ADDRESS = 'tunnel-pool';
 
+    public const TUNNEL_CERT_KEY_USAGE = 'digital-signature,key-encipherment,tls-server';
+
     protected Config $config;
     protected ?Client $ros = null;
 
@@ -505,11 +507,20 @@ class RouterosService
 
         $cert = $this->findFirstRecord('/certificate/print', 'name', $certName);
 
+        if ($cert !== null && ! $this->certificateHasServerKeyUsage($cert) && isset($cert['.id'])) {
+            // Sertifikat lama hanya punya EKU serverAuth tanpa Key Usage sehingga ditolak
+            // klien OpenVPN dengan remote-cert-tls server. Ganti agar sesuai standar.
+            $raw = $this->client()->query((new Query('/certificate/remove'))
+                ->equal('.id', $cert['.id']))->read(false);
+            $this->assertNoTrap($raw, 'hapus sertifikat tunnel lama');
+            $cert = null;
+        }
+
         if ($cert === null) {
             $raw = $this->client()->query((new Query('/certificate/add'))
                 ->equal('name', $certName)
                 ->equal('common-name', 'tunnelmikrotikbot')
-                ->equal('key-usage', 'tls-server')
+                ->equal('key-usage', self::TUNNEL_CERT_KEY_USAGE)
                 ->equal('days-valid', '3650'))->read(false);
             $this->assertNoTrap($raw, 'tambah sertifikat tunnel');
 
@@ -525,6 +536,19 @@ class RouterosService
         }
 
         return $certName;
+    }
+
+    /**
+     * @param  array<string, string>  $cert
+     */
+    protected function certificateHasServerKeyUsage(array $cert): bool
+    {
+        $usage = array_filter(array_map(
+            'trim',
+            explode(',', strtolower((string) ($cert['key-usage'] ?? '')))
+        ));
+
+        return array_diff(['digital-signature', 'key-encipherment', 'tls-server'], $usage) === [];
     }
 
     /**

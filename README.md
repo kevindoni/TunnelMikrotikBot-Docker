@@ -171,7 +171,9 @@ Saat membuat tunnel, pengguna dapat memilih protokol VPN:
 
 SSTP memakai port `4443` (bukan `443`) karena port `443` dipakai reverse proxy
 Traefik untuk aplikasi. Sertifikat server SSTP/OpenVPN dibuat otomatis di
-RouterOS (`tunnel-ca` dan `tunnel-cert`, self-signed). OpenVPN memakai
+RouterOS (`tunnel-ca` dan `tunnel-cert`, self-signed; sertifikat server memakai
+Key Usage `digitalSignature, keyEncipherment` dan EKU `serverAuth` sehingga
+kompatibel dengan klien OpenVPN yang memakai `remote-cert-tls server`). OpenVPN memakai
 `cipher=aes256-gcm`, `auth=sha256`, `protocol=udp`. WireGuard membuat keypair
 klien (Curve25519, libsodium) di aplikasi, lalu membuat peer di interface
 `wg-tunnel` dengan gateway `10.10.0.1/24`; public key server ditampilkan di

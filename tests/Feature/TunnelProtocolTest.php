@@ -298,6 +298,27 @@ class TunnelProtocolTest extends TestCase
             ->assertSuccessful();
     }
 
+    public function test_tunnel_certificate_usage_supports_standard_openvpn_clients(): void
+    {
+        $service = new class extends RouterosService {
+            public function __construct()
+            {
+            }
+
+            public function hasServerKeyUsage(array $certificate): bool
+            {
+                return $this->certificateHasServerKeyUsage($certificate);
+            }
+        };
+
+        $this->assertFalse($service->hasServerKeyUsage(['key-usage' => 'tls-server']));
+        $this->assertTrue($service->hasServerKeyUsage(['key-usage' => RouterosService::TUNNEL_CERT_KEY_USAGE]));
+        $this->assertSame(
+            'digital-signature,key-encipherment,tls-server',
+            RouterosService::TUNNEL_CERT_KEY_USAGE
+        );
+    }
+
     public function test_routeros_add_tunnel_uses_ppp_service_for_selected_protocol(): void
     {
         $client = Mockery::mock(\RouterOS\Client::class);
